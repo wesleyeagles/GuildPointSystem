@@ -5,8 +5,8 @@ import { gameMailRequest } from '@/Shared/hooks/useGameMail'
 export type TeleportKind = 'taraven' | 'ether' | 'cash499'
 export interface EventReward { name: string; claims: Record<string, number[]> }
 export interface RewardRecipients { name: string; recipients: { memberId: number; nickname: string; claimIds: number[] }[] }
-export interface TeleportRequest { id: string; sender: string; subject?: string; recipients: string[]; items: { kind: TeleportKind; quantity: number }[]; reward?: EventReward }
-export interface TeleportLetter { subject?: string; recipient: string; name: string; itemCode: string; quantity: number; state: string; tracking: string; claimIds?: number[]; sentAt?: number }
+export interface TeleportRequest { id: string; sender: string; subject?: string; recipients: string[]; items: { kind: TeleportKind; quantity: number }[]; reward?: EventReward; continuationOf?: string }
+export interface TeleportLetter { kind?: TeleportKind; subject?: string; recipient: string; name: string; itemCode: string; quantity: number; state: string; tracking: string; claimIds?: number[]; sentAt?: number }
 export interface TeleportBatch { id: string; sender: string; state: string; control: string | null; error: string | null; createdAt: number; request?: TeleportRequest; letters: TeleportLetter[] }
 const key = ['teleport-mail']
 const terminal = new Set(['completed', 'cancelled', 'uncertain'])
@@ -44,5 +44,6 @@ export function useTeleportMail(open: boolean) {
   }, retry: false, onSettled: () => { void queries.invalidateQueries({ queryKey: key }) } })
   const control = useMutation({ mutationFn: (data: { id: string; action: 'pause' | 'resume' | 'cancel' }) => request<TeleportBatch>('teleport-control', data),
     retry: false, onSettled: () => { void queries.invalidateQueries({ queryKey: key }) } })
-  return { batches, start, control }
+  const nearby = useMutation({ mutationFn: (sender: string) => request<{ sender: string; capturedAt: number; names: string[] }>('teleport-nearby', { sender }), retry: false })
+  return { batches, start, control, nearby }
 }

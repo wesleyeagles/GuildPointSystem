@@ -3,18 +3,46 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MemberEquipment } from '@/Domain/Equipment/types'
 import { TeleportMail, TeleportMailDialog } from './TeleportMail'
 
-const state = vi.hoisted(() => ({ start: vi.fn(), control: vi.fn(), error: null as Error | null, simulation: false, batches: [] as object[] }))
+const state = vi.hoisted(() => ({ start: vi.fn(), control: vi.fn(), nearby: vi.fn(), nearbyData: undefined as undefined | { sender: string; names: string[] }, error: null as Error | null, simulation: false, batches: [] as object[] }))
 vi.mock('@/Domain/Equipment/hooks/useTeleportMail', async original => ({
   ...await original<object>(),
   useTeleportMail: () => ({ batches: { data: { batches: state.batches, simulation: state.simulation }, isPending: false, refetch: vi.fn() },
-    start: { mutateAsync: state.start, isPending: false, error: state.error }, control: { mutate: state.control, isPending: false } }),
+    start: { mutateAsync: state.start, isPending: false, error: state.error }, control: { mutate: state.control, isPending: false },
+    nearby: { mutateAsync: state.nearby, data: state.nearbyData, isPending: false } }),
 }))
 const member = (id: number, nickname: string, level: number): MemberEquipment => ({ memberId: id, nickname, level, slots: [] })
 const members = [member(1, 'Alpha', 50), member(2, 'Beta', 50), member(3, 'Level49', 49), member(4, 'Level51', 51), member(5, 'meow', 50)]
-beforeEach(() => { state.start.mockReset().mockResolvedValue({}); state.control.mockClear(); state.error = null; state.batches = []; state.simulation = false })
+beforeEach(() => { state.start.mockReset().mockResolvedValue({}); state.control.mockClear(); state.nearby.mockReset(); state.nearbyData = undefined; state.error = null; state.batches = []; state.simulation = false })
 afterEach(() => { vi.unstubAllEnvs(); cleanup(); localStorage.removeItem('teleport-mail-sender') })
 function open() { render(<TeleportMail members={members} allowed />); fireEvent.click(screen.getByRole('button', { name: 'Enviar teleportes' })) }
 describe('Lote de teleportes', () => {
+  it('selects registered nearby players at any level and excludes the sender', async () => {
+    state.nearbyData = { sender: 'meow', names: ['meow', 'Level49', 'Alpha', 'NotRegistered'] }
+    state.nearby.mockResolvedValue(state.nearbyData)
+    open()
+    fireEvent.change(screen.getByLabelText('Selecionar destinatários'), { target: { value: 'nearby' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Atualizar próximos' })) })
+    const targets = within(screen.getByRole('group', { name: 'Destinatários próximos' }))
+    expect(targets.getByLabelText('Level49')).toBeChecked()
+    expect(targets.queryByText('Beta')).not.toBeInTheDocument()
+    expect(targets.queryByText('meow')).not.toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
+    expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ recipients: ['Alpha', 'Level49'] }))
+  })
+  it('continues a selected delivery, locks its quantities and skips fully delivered players', async () => {
+    const row = (recipient: string, kind: string, status: string) => ({ recipient, kind, state: status, tracking: recipient + kind, name: kind, itemCode: kind === 'ether' ? 'iqcsa60' : 'iqcsa62', quantity: 10 })
+    state.batches = [{ id: '1'.repeat(32), sender: 'meow', state: 'cancelled', createdAt: 1,
+      request: { recipients: ['Alpha', 'Beta'], items: [{kind:'taraven',quantity:10},{kind:'ether',quantity:10}] },
+      letters: [row('Alpha','taraven','sent'), row('Alpha','ether','cancelled'), row('Beta','taraven','sent'), row('Beta','ether','sent')] }]
+    open()
+    fireEvent.change(screen.getByLabelText('Entrega de teleportes'), { target: { value: '1'.repeat(32) } })
+    const targets = within(screen.getByRole('group', { name: 'Destinatários da continuação' }))
+    expect(targets.getByLabelText(/Beta/)).toBeDisabled()
+    expect(screen.getByLabelText('Quantidade de Ether Scroll (Cora)')).toBeDisabled()
+    expect(screen.getByText(/1 cartas/)).toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
+    expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ continuationOf: '1'.repeat(32), recipients: ['Alpha'] }))
+  })
   it('preselects exactly level 50, excludes the sender and permits editing both quantities', async () => {
     open()
     const targets = within(screen.getByRole('group', { name: 'Destinatários nível 50' }))
