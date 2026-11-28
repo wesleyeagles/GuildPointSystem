@@ -607,6 +607,8 @@ public class PartyService {
     @Transactional
     public PartyBoardResponse upsertLfg(UpsertLfgRequest request, MemberPrincipal actor) {
         var member = requireApproved(actor);
+        // Serialize edits as well as joins, so an old detached entry cannot return after the reset.
+        queueAccess.lockQueue();
         if (partyMemberRepository.findByMemberId(member.getId()).isPresent()) {
             throw new AppException("Saia da PT antes de entrar na lista de espera", HttpStatus.BAD_REQUEST);
         }
