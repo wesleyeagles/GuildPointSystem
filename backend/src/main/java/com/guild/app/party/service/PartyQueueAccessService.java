@@ -41,6 +41,9 @@ public class PartyQueueAccessService {
     public PartyQueueAccess current() { return access(false); }
 
     @Transactional
+    public void lockQueue() { repository.read(true); }
+
+    @Transactional
     public void requireOpen() {
         if(!access(true).open()) throw new AppException("Fila fechada. As entradas são permitidas das 18h às 06h (Brasília), ou quando um administrador abrir a fila.",HttpStatus.CONFLICT);
     }

@@ -9,7 +9,12 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class PartyAfkScheduler {
     private final PartyService parties;
+    private final PartyQueueResetService queueReset;
 
     @Scheduled(fixedDelay=1000)
     public void tick() { parties.expireAfk(Instant.now()); }
+
+    @Scheduled(cron="0 0 18 * * *",zone="America/Sao_Paulo")
+    @Scheduled(fixedDelay=60000)
+    public void resetQueue() { queueReset.resetDue(Instant.now()); }
 }
