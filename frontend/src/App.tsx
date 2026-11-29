@@ -1,3 +1,4 @@
+import { GrMapPage } from '@/Features/GrMap/GrMap'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from '@/Shared/ui/Layout/Layout'
 import { AuthProvider } from '@/Features/Auth/contexts/AuthContext'
@@ -72,6 +73,7 @@ function App() {
               <Route path="items" element={<Navigate to="/auctions?tab=items" replace />} />
               <Route path="equipment" element={<EquipmentRoute />} />
               <Route path="quests" element={<QuestsPage />} />
+              <Route path="private/gr-map" element={<GrMapPage />} />
               <Route path="rotation" element={<RotationPage />} />
               <Route path="damage" element={<DamageCalcPage />} />
               <Route path="party" element={<PartyPage />} />

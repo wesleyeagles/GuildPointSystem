@@ -42,6 +42,7 @@ class GrTrackingTest {
     @MockitoBean WebSocketPublisher ws;
     @Autowired ResourceSpawnService service;
     @Autowired MemberRepository members;
+    @Autowired com.guild.app.log.service.LogService logs;
     long viewerId, senderId, adminId;
     String viewerNick, senderNick, pendingNick;
     long serial = 900_000_000L + (long) (Math.random() * 1_000_000);
@@ -57,6 +58,8 @@ class GrTrackingTest {
         var request = post("/api/resources/game").contentType("text/plain;charset=UTF-8")
             .param("map", String.valueOf(map)).param("since", String.valueOf(since));
         if (character != null) request.param("character", character);
+        if (Objects.equals(character,senderNick)) request.with(user(as(senderId)));
+        if (Objects.equals(character,viewerNick)) request.with(user(as(viewerId)));
         return mvc.perform(request.content(body.getBytes(StandardCharsets.UTF_8)));
     }
     String ok(String character, int map, long since, String body) throws Exception {
@@ -75,6 +78,8 @@ class GrTrackingTest {
         pendingNick = nick("Pen");
         member(pendingNick, "PENDENTE", "MEMBRO");
         adminId = member(nick("Adm"), "APROVADO", "ADMINISTRADOR");
+        jdbc.update("DELETE FROM gr_map_viewer");
+        jdbc.update("INSERT INTO gr_map_viewer(member_id) VALUES(?),(?)",adminId,senderId);
         jdbc.update("INSERT INTO resource_tracker(member_id) VALUES(?)", viewerId);
     }
 
@@ -104,6 +109,8 @@ class GrTrackingTest {
         send(pendingNick,55,0,"").andExpect(status().isForbidden());
     }
     @Test void gr7CollectsWithoutViewingAndUsesSamePermission() throws Exception {
+        jdbc.update("DELETE FROM gr_map_viewer WHERE member_id=?",senderId);
+        jdbc.update("INSERT INTO gr_map_viewer(member_id) VALUES(?)",viewerId);
         String name="[gr7] Mech. Commander";
         String body="G\t"+serial+"\t627202\t100\t-20\t200\t"+name;
         assertEquals("A\t0\n",ok(senderNick,55,0,body));
@@ -128,5 +135,25 @@ class GrTrackingTest {
             assertTrue(response.contains("\t"+entry.getValue().category()+"\t"));
         }
         assertEquals(10,service.history(55,0,500,as(adminId)).entries().size());
+    }
+
+    @Test void anonymousCollectorCannotReadEvenWhenTheNicknameHasBothPermissions() throws Exception {
+        service.updateGrAccess(List.of(senderId),as(adminId));
+        mvc.perform(post("/api/resources/game").param("character",senderNick).param("map","55")
+                .contentType("text/plain;charset=UTF-8").content(""))
+            .andExpect(status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("A\t0\n"));
+    }
+
+    @Test void privatePermissionAuditStaysInDatabaseButNotInTheGeneralFeed() {
+        service.updateGrAccess(List.of(senderId),as(adminId));
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE actor_id=? AND type='RESOURCE_ACCESS_UPDATED' AND payload->>'scope'='GR'",Integer.class,adminId));
+        var principal=as(adminId);
+        var context=org.springframework.security.core.context.SecurityContextHolder.getContext();
+        context.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(principal,null,principal.getAuthorities()));
+        try {
+            var filter=new com.guild.app.log.dto.LogFilter(com.guild.app.common.enums.AuditLogType.RESOURCE_ACCESS_UPDATED,adminId,null);
+            assertEquals(0,logs.list(filter,org.springframework.data.domain.PageRequest.of(0,20)).getTotalElements());
+            org.mockito.Mockito.verify(ws,org.mockito.Mockito.never()).publishLog(org.mockito.ArgumentMatchers.argThat(row->row.type()==com.guild.app.common.enums.AuditLogType.RESOURCE_ACCESS_UPDATED));
+        } finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
     }
 }

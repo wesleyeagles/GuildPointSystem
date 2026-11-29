@@ -41,7 +41,7 @@ class ResourceRetryTest {
         when(member.isProfileComplete()).thenReturn(true);
         var members = mock(MemberRepository.class);
         when(members.findByGameCharacter("RetryProbe")).thenReturn(List.of(member));
-        var service = new ResourceSpawnService(jdbc,members,mock(AuditLogService.class),mock(WebSocketPublisher.class));
+        var service = new ResourceSpawnService(jdbc,members,mock(AuditLogService.class),mock(WebSocketPublisher.class),mock(com.guild.app.grmap.GrMapService.class));
         String body = "S\t123\t10\t20\t"+name+"\n";
         assertThrows(DataAccessResourceFailureException.class,()->service.game("RetryProbe",map,0,body));
         assertEquals("A\t0\n",service.game("RetryProbe",map,0,body));
