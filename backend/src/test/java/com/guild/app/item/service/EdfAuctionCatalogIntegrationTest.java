@@ -41,8 +41,39 @@ class EdfAuctionCatalogIntegrationTest {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/V147__auction_edf_variants.sql"));
         } finally { DataSourceUtils.releaseConnection(connection, dataSource); }
     }
+    void applyIconRepair() {
+        var connection = DataSourceUtils.getConnection(dataSource);
+        try {
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/V148__item_icon_reference.sql"));
+        } finally { DataSourceUtils.releaseConnection(connection, dataSource); }
+    }
     long count(String table) { return jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class); }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
+
+    @Test void repairsOnlyMissingIconWithoutDuplicatingOrChangingStats() {
+        var before = jdbc.queryForMap("SELECT * FROM game_lua_item WHERE game_code='iwluq47'");
+        var itemBefore = jdbc.queryForMap("SELECT * FROM item WHERE game_code='iwluq47'");
+        var statsBefore = jdbc.queryForMap("SELECT * FROM item_weapon WHERE item_id=?", itemBefore.get("id"));
+        long references = count("game_lua_item");
+        jdbc.update("UPDATE game_lua_item SET game_code='IWLUQ47',icon_id=0,sprite_sheet='   ' WHERE id=?", before.get("id"));
+        applyIconRepair();
+        applyIconRepair();
+        var after = jdbc.queryForMap("SELECT * FROM game_lua_item WHERE id=?", before.get("id"));
+        assertEquals(148, after.get("icon_id"));
+        assertEquals("/sprites/weapon.png", after.get("sprite_sheet"));
+        assertEquals(32, after.get("sprite_cols"));
+        for (var key : before.keySet()) {
+            if (!java.util.Set.of("game_code", "icon_id", "sprite_sheet", "sprite_cols").contains(key))
+                assertEquals(before.get(key), after.get(key), key);
+        }
+        assertEquals(references, count("game_lua_item"));
+        assertEquals(itemBefore, jdbc.queryForMap("SELECT * FROM item WHERE id=?", itemBefore.get("id")));
+        assertEquals(statsBefore, jdbc.queryForMap("SELECT * FROM item_weapon WHERE item_id=?", itemBefore.get("id")));
+        jdbc.update("UPDATE game_lua_item SET icon_id=42,sprite_sheet='/uploads/manual.png' WHERE id=?", before.get("id"));
+        applyIconRepair();
+        assertEquals("/uploads/manual.png", jdbc.queryForObject("SELECT sprite_sheet FROM game_lua_item WHERE id=?", String.class, before.get("id")));
+        assertEquals(42, jdbc.queryForObject("SELECT icon_id FROM game_lua_item WHERE id=?", Integer.class, before.get("id")));
+    }
 
     @Test void variantIsAvailableToAuctionWithRealStatsAndUnchangedAccess() {
         login(Role.ADMINISTRADOR);
