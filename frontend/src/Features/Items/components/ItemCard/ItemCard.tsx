@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatEffectText } from '@/Domain/Catalog/utils/catalogUtils'
 import { ItemQuantity } from '@/Shared/ui/components/ItemQuantity/ItemQuantity'
 import {
   applyBonus,
@@ -256,7 +257,7 @@ export function ItemCard({
             <span className="item-tooltip__label">Special Effects</span>
             <span className="item-tooltip__value item-tooltip__effects">
               {effects.map((effect, i) => (
-                <span key={i} className="item-tooltip__effect">{effect}</span>
+                <span key={i} className="item-tooltip__effect">{formatEffectText(effect)}</span>
               ))}
             </span>
           </div>

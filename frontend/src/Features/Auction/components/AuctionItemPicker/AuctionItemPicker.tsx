@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { formatEffectText } from '@/Domain/Catalog/utils/catalogUtils'
 
 import {
   GUILD_INVENTORY_PAGE_SIZE,
@@ -43,7 +44,7 @@ function detailLines(item: Item): string[] {
     if (def != null && def > 0) lines.push(`Def ${def}`)
   }
   const effects = det.specialEffects as string[] | undefined
-  if (effects?.length) lines.push(...effects.slice(0, 2))
+  if (effects?.length) lines.push(...effects.slice(0, 2).map(formatEffectText))
   return lines
 }
 
