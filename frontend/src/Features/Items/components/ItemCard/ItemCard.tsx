@@ -52,7 +52,7 @@ function RelicEffects({ gameCode }: { gameCode: string | null }) {
       <span className="item-tooltip__label">Relic Effects</span>
       <span className="item-tooltip__value item-tooltip__effects">
         {texts.map((text, i) => (
-          <span key={i} className="item-tooltip__effect">{text}</span>
+          <span key={i} className="item-tooltip__effect">{formatEffectText(text)}</span>
         ))}
       </span>
     </div>
