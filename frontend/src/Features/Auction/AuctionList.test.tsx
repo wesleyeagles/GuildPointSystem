@@ -91,6 +91,16 @@ function closedAuctionWithRelic(): Auction {
   }
 }
 
+it('formats catalog percentages in open and closed auction summaries without rounding', () => {
+  state.admin = false
+  const auction = sampleAuction(new Date(Date.now() + 60_000).toISOString())
+  auction.items[0].effects = ['All Attack Power 13.0000%', 'HP Max 4.0000%', 'Bonus 1.2500%']
+  state.auctions = [auction, { ...auction, id: 43, status: 'CLOSED' }]
+  render(<MemoryRouter><AuctionListPage /></MemoryRouter>)
+  expect(screen.getAllByText('All Attack Power 13% · HP Max 4% · Bonus 1.25%')).toHaveLength(2)
+  expect(screen.queryByText(/13\.0000%/)).toBeNull()
+})
+
 it('prepares the exact Relic and quantity from the closed list without recording delivery', async () => {
   state.admin = true
   state.auctions = [closedAuctionWithRelic()]
