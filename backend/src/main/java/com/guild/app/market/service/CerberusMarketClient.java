@@ -34,16 +34,20 @@ public class CerberusMarketClient implements MarketSource {
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 
     private final String base, login, password;
+    private final String server;
     private final HttpClient http;
     private volatile Instant pausedUntil = Instant.EPOCH;
     Clock clock = Clock.systemUTC();
 
     public CerberusMarketClient(@Value("${guild.market.url:https://cerberus-games.com}") String base,
                                 @Value("${guild.market.login:}") String login,
-                                @Value("${guild.market.password:}") String password) {
+                                @Value("${guild.market.password:}") String password,
+                                @Value("${guild.market.server:1}") String server) {
         this.base = base.replaceAll("/+$", "");
         this.login = login;
         this.password = password;
+        if (!server.matches("[0-9]{1,3}")) throw new IllegalArgumentException("Invalid market server");
+        this.server = server;
         CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
         this.http = HttpClient.newBuilder().cookieHandler(cookies).connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -68,7 +72,7 @@ public class CerberusMarketClient implements MarketSource {
     private MarketPage page(String code) throws Exception {
         String url = base + "/market/?like=" + URLEncoder.encode(code, StandardCharsets.UTF_8) + "&sort=priceup";
         MarketPage p = MarketPage.parse(get(url));
-        if (p.loggedIn()) return p;
+        if (p.loggedIn()) return selectedPage(url, p);
         if (!signIn()) {
             pause(LOGIN_PAUSE, "não conseguiu entrar no market com a conta " + login);
             return null;
@@ -78,7 +82,17 @@ public class CerberusMarketClient implements MarketSource {
             pause(LOGIN_PAUSE, "market continua deslogado depois de entrar");
             return null;
         }
-        return p;
+        return selectedPage(url, p);
+    }
+
+    private MarketPage selectedPage(String url, MarketPage page) throws Exception {
+        if (!server.equals(page.server())) {
+            get(base + "/kbase/server?srv=" + server);
+            page = MarketPage.parse(get(url));
+        }
+        if (!page.loggedIn() || !server.equals(page.server()) || !page.market())
+            throw new IllegalStateException("Market context not confirmed");
+        return page;
     }
 
     /** Login do XenForo: token CSRF da página de login, depois POST /login/login. */
@@ -107,7 +121,7 @@ public class CerberusMarketClient implements MarketSource {
     private String get(String url) throws Exception {
         HttpResponse<String> response = http.send(request(url).GET().build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         // 403 é a página de login do XenForo (deslogado): o corpo diz isso pelo data-logged-in.
-        if (response.statusCode() >= 500) throw new IllegalStateException("HTTP " + response.statusCode());
+        if (response.statusCode() != 200 && response.statusCode() != 403) throw new IllegalStateException("HTTP " + response.statusCode());
         return response.body();
     }
 
