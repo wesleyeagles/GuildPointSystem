@@ -30,8 +30,8 @@ import java.util.stream.Collectors;
  * ~980 páginas (visto em 03/12/2026).
  * <p>
  * Para pedir pouco ao site: o resultado de cada código fica guardado CACHE_TTL (5 min) e serve o tooltip e os
- * alertas; no máximo READS_PER_MINUTE leituras por minuto somando tudo, com pelo menos MIN_GAP entre duas. Acima
- * disso, ou depois de uma falha (ERROR_PAUSE) ou login recusado (LOGIN_PAUSE), devolve vazio sem ir ao site
+ * alertas; no máximo READS_PER_MINUTE leituras por minuto somando tudo, com pelo menos MIN_GAP entre duas. Um
+ * pedido espera a vez até MAX_WAIT; se não der, ou depois de uma falha (ERROR_PAUSE) ou login recusado (LOGIN_PAUSE), devolve vazio sem ir ao site
  * (quem chama fica com o último valor que tinha).
  */
 @Slf4j
@@ -39,6 +39,8 @@ import java.util.stream.Collectors;
 public class CerberusMarketClient implements MarketSource {
     static final Duration CACHE_TTL = Duration.ofMinutes(5), MIN_GAP = Duration.ofSeconds(3),
         ERROR_PAUSE = Duration.ofMinutes(5), LOGIN_PAUSE = Duration.ofMinutes(30);
+    /** Quanto um pedido espera a vez de ler no site (a DLL desiste do pedido em 8 s). */
+    static final Duration MAX_WAIT = Duration.ofSeconds(5);
     static final int READS_PER_MINUTE = 6, CACHE_SIZE = 2000;
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 
@@ -51,7 +53,10 @@ public class CerberusMarketClient implements MarketSource {
     };
     /** Instantes das leituras no site no último minuto (páginas do market, sem contar login/troca de servidor). */
     private final Deque<Instant> reads = new ArrayDeque<>();
+    private final Object readLock = new Object();
     Clock clock = Clock.systemUTC();
+    interface Sleeper { void sleep(Duration d) throws InterruptedException; }
+    Sleeper sleeper = d -> Thread.sleep(d.toMillis());
 
     private record Entry(Instant readAt, List<MarketPage.Listing> listings) {}
 
@@ -70,36 +75,56 @@ public class CerberusMarketClient implements MarketSource {
     }
 
     @Override
-    public synchronized Optional<List<MarketPage.Listing>> listings(String code) {
+    public Optional<List<MarketPage.Listing>> listings(String code) {
         if (login.isBlank()) return Optional.empty();
-        Instant now = clock.instant();
-        Entry e = cache.get(code);
-        if (e != null && e.readAt().plus(CACHE_TTL).isAfter(now)) return Optional.of(e.listings());
-        if (now.isBefore(pausedUntil) || !takeRead(now)) return Optional.empty();
-        try {
-            MarketPage p = page(code);
-            if (p == null) return Optional.empty();
-            List<MarketPage.Listing> listings = List.copyOf(p.listings());
-            cache.put(code, new Entry(clock.instant(), listings));
-            return Optional.of(listings);
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            return Optional.empty();
-        } catch (Exception ex) {
-            pause(ERROR_PAUSE, "falha ao ler o market: " + ex.getMessage());
-            return Optional.empty();
+        Instant deadline = clock.instant().plus(MAX_WAIT);
+        Entry e = cached(code);
+        if (e != null) return Optional.of(e.listings());
+        synchronized (readLock) {           // uma leitura no site por vez; o cache não espera por ela
+            e = cached(code);               // outro pedido pode ter lido enquanto este esperava
+            if (e != null) return Optional.of(e.listings());
+            try {
+                if (clock.instant().isBefore(pausedUntil) || !takeRead(deadline)) return Optional.empty();
+                MarketPage p = page(code);
+                if (p == null) return Optional.empty();
+                List<MarketPage.Listing> listings = List.copyOf(p.listings());
+                synchronized (cache) { cache.put(code, new Entry(clock.instant(), listings)); }
+                return Optional.of(listings);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return Optional.empty();
+            } catch (Exception ex) {
+                pause(ERROR_PAUSE, "falha ao ler o market: " + ex.getMessage());
+                return Optional.empty();
+            }
         }
     }
 
-    /** Reserva uma leitura: no máximo READS_PER_MINUTE por minuto e MIN_GAP desde a última. */
-    private boolean takeRead(Instant now) {
-        Instant cutoff = now.minusSeconds(60);
-        while (!reads.isEmpty() && !reads.peekFirst().isAfter(cutoff)) reads.pollFirst();
-        if (reads.size() >= READS_PER_MINUTE) return false;
-        if (!reads.isEmpty() && reads.peekLast().plus(MIN_GAP).isAfter(now)) return false;
-        reads.addLast(now);
+    private Entry cached(String code) {
+        synchronized (cache) {
+            Entry e = cache.get(code);
+            return e != null && e.readAt().plus(CACHE_TTL).isAfter(clock.instant()) ? e : null;
+        }
+    }
+
+    /**
+     * Reserva uma leitura: no máximo READS_PER_MINUTE por minuto e MIN_GAP desde a última. Se ainda não pode,
+     * espera a vez (a DLL desiste em 8 s), mas só até o deadline; depois disso, false.
+     */
+    private boolean takeRead(Instant deadline) throws InterruptedException {
+        Instant now = clock.instant();
+        while (!reads.isEmpty() && !reads.peekFirst().isAfter(now.minusSeconds(60))) reads.pollFirst();
+        Instant at = now;
+        if (reads.size() >= READS_PER_MINUTE) at = max(at, reads.peekFirst().plusSeconds(60).plusMillis(1));
+        if (!reads.isEmpty()) at = max(at, reads.peekLast().plus(MIN_GAP));
+        if (at.isAfter(deadline)) return false;
+        if (at.isAfter(now)) sleeper.sleep(Duration.between(now, at));
+        reads.addLast(clock.instant());
+        if (reads.size() > READS_PER_MINUTE) reads.pollFirst();
         return true;
     }
+
+    private static Instant max(Instant a, Instant b) { return a.isAfter(b) ? a : b; }
 
     /** Os anúncios de um código, logado; null = não conseguiu entrar (já pausado). */
     private MarketPage page(String code) throws Exception {

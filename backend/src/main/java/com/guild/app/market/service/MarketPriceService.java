@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class MarketPriceService {
     public static final Duration FRESH = Duration.ofMinutes(5), STALE = Duration.ofHours(1);
-    public static final int CACHE_SIZE = 5000, FETCHES_PER_MINUTE = 6, REQUESTS_PER_MINUTE = 120;
+    public static final int CACHE_SIZE = 5000, FETCHES_PER_MINUTE = 30, REQUESTS_PER_MINUTE = 120;
     private static final Pattern CODE = Pattern.compile("[a-z][a-z0-9]{3,11}");
 
     private final JdbcTemplate jdbc;
