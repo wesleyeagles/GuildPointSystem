@@ -73,7 +73,7 @@ class CerberusMarketClientTest {
         loggedOut=true; assertEquals(426,client().listings("irtal01").orElseThrow().getFirst().price());
         assertTrue(reauthenticated); assertEquals(1,selections.get());
     }
-    @Test void oneMarketReadServesEveryCodeFor5Minutes() {
+    @Test void eachCodeIsKept5MinutesAndReadsAreSpacedAndCapped() {
         selected="1"; var client=client();
         var clock=new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.parse("2026-12-03T12:00:00Z"));
         client.clock=new java.time.Clock() {
@@ -82,14 +82,16 @@ class CerberusMarketClientTest {
             public java.time.Instant instant() { return clock.get(); }
         };
         assertEquals(426, client.listings("irtal01").orElseThrow().getFirst().price());
-        assertEquals(0, client.listings("iyfip06").orElseThrow().size());
+        assertEquals("/market/?like=irtal01&sort=priceup", paths.getFirst());
+        assertTrue(client.listings("iyfip06").isEmpty());            // colada na anterior: não vai ao site
         clock.set(clock.get().plusSeconds(299));
-        client.listings("irtal01");
+        client.listings("irtal01");                                  // guardado
         assertEquals(1, reads.get());
-        assertEquals("/market/?sort=priceup", paths.getFirst());
         clock.set(clock.get().plusSeconds(2));
-        client.listings("irtal01");
+        client.listings("irtal01");                                  // passou de 5 min: lê de novo
         assertEquals(2, reads.get());
+        for (int i = 0; i < 10; i++) { clock.set(clock.get().plusSeconds(3)); client.listings("code" + i); }
+        assertEquals(1 + CerberusMarketClient.READS_PER_MINUTE, reads.get());   // a 1ª já saiu do minuto; teto nas outras
     }
     @Test void withoutLoginNeverCallsTheSite() {
         assertTrue(new CerberusMarketClient(base,"","","1").listings("irtal01").isEmpty());

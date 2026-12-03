@@ -26,16 +26,15 @@ import java.util.regex.Pattern;
 /**
  * Preço do market da Cerberus para o tooltip de item da DLL: menor preço e preço médio (por unidade, em CS),
  * separados por nível de upgrade, porque o mesmo item com talic vale muito mais. Cada código fica guardado
- * FRESH (3 min); a leitura vem da cópia do market inteiro do CerberusMarketClient (no máximo uma ida ao site
- * a cada 5 min, para todos os itens). Se o market falhar,
+ * FRESH (5 min); o CerberusMarketClient ainda limita as idas ao site (6 por minuto, somando tooltip e alertas). Se o market falhar,
  * devolve o último valor lido (até STALE) em vez de nada. Só responde a personagem de membro aprovado que está
  * na lista market_price_user; quem monta a lista é o Líder.
  */
 @Service
 @RequiredArgsConstructor
 public class MarketPriceService {
-    public static final Duration FRESH = Duration.ofMinutes(3), STALE = Duration.ofHours(1);
-    public static final int CACHE_SIZE = 5000, FETCHES_PER_MINUTE = 40, REQUESTS_PER_MINUTE = 120;
+    public static final Duration FRESH = Duration.ofMinutes(5), STALE = Duration.ofHours(1);
+    public static final int CACHE_SIZE = 5000, FETCHES_PER_MINUTE = 6, REQUESTS_PER_MINUTE = 120;
     private static final Pattern CODE = Pattern.compile("[a-z][a-z0-9]{3,11}");
 
     private final JdbcTemplate jdbc;

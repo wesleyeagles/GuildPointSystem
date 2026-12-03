@@ -21,34 +21,39 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Lê o market da Cerberus com a conta da guild (guild.market.*). O market só abre logado: guarda os cookies
- * do XenForo e, se uma página voltar deslogada, entra de novo uma vez.
+ * Lê o market da Cerberus com a conta da guild (guild.market.*), com autorização da staff da Cerberus, que pediu
+ * menos requisições. O market só abre logado: guarda os cookies do XenForo e, se uma página voltar deslogada,
+ * entra de novo uma vez.
  * <p>
- * Uma leitura só: a página do market inteiro (/market/?sort=priceup, sem filtro de item) é baixada no máximo uma
- * vez a cada SNAPSHOT_TTL (5 min) e guardada separada por código; o preço do tooltip e os alertas leem dessa
- * cópia, sem ir ao site de novo. Ninguém pedindo = nenhuma leitura. Se o site falhar, não tenta de novo antes
- * de ERROR_PAUSE e devolve vazio (quem chama fica com o último valor que tinha).
+ * Busca por código do item (/market/?like=código&sort=priceup): essa busca traz TODOS os anúncios do item numa
+ * página só (visto em 11/11/2026). O market inteiro não dá para baixar: sem filtro são 12 anúncios por página e
+ * ~980 páginas (visto em 03/12/2026).
  * <p>
- * Pressupõe que a página sem filtro traz TODOS os anúncios numa página só, como a busca por código (a barra de
- * páginas só divide o total por 12, e page= é ignorado; visto em 11/11/2026 na busca). Se o site paginar de
- * verdade, itens fora da primeira página aparecem como "sem anúncio".
+ * Para pedir pouco ao site: o resultado de cada código fica guardado CACHE_TTL (5 min) e serve o tooltip e os
+ * alertas; no máximo READS_PER_MINUTE leituras por minuto somando tudo, com pelo menos MIN_GAP entre duas. Acima
+ * disso, ou depois de uma falha (ERROR_PAUSE) ou login recusado (LOGIN_PAUSE), devolve vazio sem ir ao site
+ * (quem chama fica com o último valor que tinha).
  */
 @Slf4j
 @Component
 public class CerberusMarketClient implements MarketSource {
-    static final Duration SNAPSHOT_TTL = Duration.ofMinutes(5), ERROR_PAUSE = Duration.ofMinutes(5),
-        LOGIN_PAUSE = Duration.ofMinutes(30);
+    static final Duration CACHE_TTL = Duration.ofMinutes(5), MIN_GAP = Duration.ofSeconds(3),
+        ERROR_PAUSE = Duration.ofMinutes(5), LOGIN_PAUSE = Duration.ofMinutes(30);
+    static final int READS_PER_MINUTE = 6, CACHE_SIZE = 2000;
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 
     private final String base, login, password;
     private final String server;
     private final HttpClient http;
     private volatile Instant pausedUntil = Instant.EPOCH;
-    /** Market inteiro da última leitura, por código; null = ainda não leu. */
-    private Snapshot snapshot;
+    private final Map<String, Entry> cache = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Entry> eldest) { return size() > CACHE_SIZE; }
+    };
+    /** Instantes das leituras no site no último minuto (páginas do market, sem contar login/troca de servidor). */
+    private final Deque<Instant> reads = new ArrayDeque<>();
     Clock clock = Clock.systemUTC();
 
-    private record Snapshot(Instant readAt, Map<String, List<MarketPage.Listing>> byCode) {}
+    private record Entry(Instant readAt, List<MarketPage.Listing> listings) {}
 
     public CerberusMarketClient(@Value("${guild.market.url:https://cerberus-games.com}") String base,
                                 @Value("${guild.market.login:}") String login,
@@ -67,38 +72,38 @@ public class CerberusMarketClient implements MarketSource {
     @Override
     public synchronized Optional<List<MarketPage.Listing>> listings(String code) {
         if (login.isBlank()) return Optional.empty();
-        Snapshot s = snapshot;
-        if (s == null || !s.readAt().plus(SNAPSHOT_TTL).isAfter(clock.instant())) {
-            s = read();
-            if (s == null) return Optional.empty();
-        }
-        return Optional.of(s.byCode().getOrDefault(code, List.of()));
-    }
-
-    /** Baixa o market inteiro (uma página) e troca a cópia guardada; null = não deu (pausado). */
-    private Snapshot read() {
-        if (clock.instant().isBefore(pausedUntil)) return null;
+        Instant now = clock.instant();
+        Entry e = cache.get(code);
+        if (e != null && e.readAt().plus(CACHE_TTL).isAfter(now)) return Optional.of(e.listings());
+        if (now.isBefore(pausedUntil) || !takeRead(now)) return Optional.empty();
         try {
-            MarketPage p = page();
-            if (p == null) return null;
-            Map<String, List<MarketPage.Listing>> byCode = new HashMap<>();
-            for (MarketPage.Listing l : p.listings()) byCode.computeIfAbsent(l.code(), c -> new ArrayList<>()).add(l);
-            byCode.replaceAll((c, list) -> List.copyOf(list));
-            snapshot = new Snapshot(clock.instant(), Map.copyOf(byCode));
-            log.debug("Market da Cerberus: {} anúncios de {} itens", p.listings().size(), byCode.size());
-            return snapshot;
-        } catch (InterruptedException e) {
+            MarketPage p = page(code);
+            if (p == null) return Optional.empty();
+            List<MarketPage.Listing> listings = List.copyOf(p.listings());
+            cache.put(code, new Entry(clock.instant(), listings));
+            return Optional.of(listings);
+        } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            return null;
-        } catch (Exception e) {
-            pause(ERROR_PAUSE, "falha ao ler o market: " + e.getMessage());
-            return null;
+            return Optional.empty();
+        } catch (Exception ex) {
+            pause(ERROR_PAUSE, "falha ao ler o market: " + ex.getMessage());
+            return Optional.empty();
         }
     }
 
-    /** O market inteiro, logado; null = não conseguiu entrar (já pausado). */
-    private MarketPage page() throws Exception {
-        String url = base + "/market/?sort=priceup";
+    /** Reserva uma leitura: no máximo READS_PER_MINUTE por minuto e MIN_GAP desde a última. */
+    private boolean takeRead(Instant now) {
+        Instant cutoff = now.minusSeconds(60);
+        while (!reads.isEmpty() && !reads.peekFirst().isAfter(cutoff)) reads.pollFirst();
+        if (reads.size() >= READS_PER_MINUTE) return false;
+        if (!reads.isEmpty() && reads.peekLast().plus(MIN_GAP).isAfter(now)) return false;
+        reads.addLast(now);
+        return true;
+    }
+
+    /** Os anúncios de um código, logado; null = não conseguiu entrar (já pausado). */
+    private MarketPage page(String code) throws Exception {
+        String url = base + "/market/?like=" + URLEncoder.encode(code, StandardCharsets.UTF_8) + "&sort=priceup";
         MarketPage p = MarketPage.parse(get(url));
         if (p.loggedIn()) return selectedPage(url, p);
         if (!signIn()) {

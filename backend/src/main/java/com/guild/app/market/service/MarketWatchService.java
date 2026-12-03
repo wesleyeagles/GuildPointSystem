@@ -28,15 +28,18 @@ import java.util.regex.Pattern;
  * Alerta de item no market da Cerberus: o Admin/Líder monta a lista "membro quer o item X" (upgrade mínimo e
  * preço máximo por unidade são opcionais). A cada {@code guild.market.watch-delay} o site lê no market só os
  * códigos dessa lista; anúncio novo que serve vira um alerta para aquele membro, e a DLL dele mostra o card no
- * jogo (GET /api/market/game/alerts). Os códigos vêm da cópia do market inteiro do CerberusMarketClient (no
- * máximo uma leitura do site a cada 5 min), não de uma busca por item. Um anúncio só avisa uma vez enquanto continua à venda: se sair e voltar
+ * jogo (GET /api/market/game/alerts). Cada rodada lê poucos códigos, espaçados, e o
+ * CerberusMarketClient guarda cada código 5 min. Um anúncio só avisa uma vez enquanto continua à venda: se sair e voltar
  * (novo anúncio), avisa de novo.
  */
 @Slf4j
 @Service
 public class MarketWatchService {
-    /** Lidos por rodada, no máximo: o resto fica para a próxima (fila circular). */
-    public static final int CODES_PER_SCAN = 30;
+    /**
+     * Lidos por rodada, no máximo: o resto fica para a próxima (fila circular). Pouco de propósito: a staff da
+     * Cerberus pediu menos requisições (ver CerberusMarketClient).
+     */
+    public static final int CODES_PER_SCAN = 5;
     /** Alertas por linha numa rodada (o item recém-adicionado pode ter dezenas à venda): os mais baratos. */
     public static final int ALERTS_PER_WATCH = 3;
     public static final int MAX_WATCHES = 300;
@@ -49,16 +52,20 @@ public class MarketWatchService {
     private final MarketSource source;
     private final AuditLogService audit;
     private final boolean enabled;
+    /** Espera entre dois códigos de uma rodada (o cliente do market recusa leituras coladas). */
+    private final Duration gap;
     private int cursor;
     Clock clock = Clock.systemUTC();
 
     public MarketWatchService(JdbcTemplate jdbc, MemberRepository members, MarketSource source, AuditLogService audit,
-                              @Value("${guild.market.watch-enabled:true}") boolean enabled) {
+                              @Value("${guild.market.watch-enabled:true}") boolean enabled,
+                              @Value("${guild.market.watch-gap:PT5S}") Duration gap) {
         this.jdbc = jdbc;
         this.members = members;
         this.source = source;
         this.audit = audit;
         this.enabled = enabled;
+        this.gap = gap;
     }
 
     public record Watch(long id, long memberId, String nickname, String itemCode, String itemName,
@@ -205,17 +212,23 @@ public class MarketWatchService {
         jdbc.update("DELETE FROM market_alert WHERE created_at<?", Timestamp.from(clock.instant().minus(KEEP)));
         List<String> codes = jdbc.queryForList("SELECT DISTINCT item_code FROM market_watch ORDER BY item_code", String.class);
         if (codes.isEmpty()) return 0;
-        int created = 0, n = Math.min(CODES_PER_SCAN, codes.size());
+        int created = 0, n = Math.min(CODES_PER_SCAN, codes.size()), done = 0;
         int start = cursor % codes.size();
         for (int i = 0; i < n; i++) {
+            if (i > 0 && !gap.isZero()) {
+                try { Thread.sleep(gap.toMillis()); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+            }
             String code = codes.get((start + i) % codes.size());
             // Relic do catálogo (relic020) tem outro código no jogo/market (iyfip06).
             String marketCode = AuctionRelicCodes.gameCode(code);
             Optional<List<MarketPage.Listing>> listings = source.listings(marketCode);
-            if (listings.isEmpty()) continue;   // market fora: não mexe no que já foi visto
+            // Market fora ou limite de leituras: não mexe no que já foi visto e continua deste código na próxima.
+            if (listings.isEmpty()) break;
             created += apply(code, marketCode, listings.get());
+            done++;
         }
-        cursor = (start + n) % codes.size();
+        cursor = (start + done) % codes.size();
         return created;
     }
 
