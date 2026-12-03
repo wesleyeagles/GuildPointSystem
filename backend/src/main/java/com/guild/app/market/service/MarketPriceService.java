@@ -26,7 +26,8 @@ import java.util.regex.Pattern;
 /**
  * Preço do market da Cerberus para o tooltip de item da DLL: menor preço e preço médio (por unidade, em CS),
  * separados por nível de upgrade, porque o mesmo item com talic vale muito mais. Cada código fica guardado
- * FRESH (3 min); dez pessoas passando o mouse no mesmo item = uma leitura do market. Se o market falhar,
+ * FRESH (3 min); a leitura vem da cópia do market inteiro do CerberusMarketClient (no máximo uma ida ao site
+ * a cada 5 min, para todos os itens). Se o market falhar,
  * devolve o último valor lido (até STALE) em vez de nada. Só responde a personagem de membro aprovado que está
  * na lista market_price_user; quem monta a lista é o Líder.
  */

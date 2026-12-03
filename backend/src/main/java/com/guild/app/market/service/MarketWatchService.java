@@ -28,7 +28,8 @@ import java.util.regex.Pattern;
  * Alerta de item no market da Cerberus: o Admin/Líder monta a lista "membro quer o item X" (upgrade mínimo e
  * preço máximo por unidade são opcionais). A cada {@code guild.market.watch-delay} o site lê no market só os
  * códigos dessa lista; anúncio novo que serve vira um alerta para aquele membro, e a DLL dele mostra o card no
- * jogo (GET /api/market/game/alerts). Um anúncio só avisa uma vez enquanto continua à venda: se sair e voltar
+ * jogo (GET /api/market/game/alerts). Os códigos vêm da cópia do market inteiro do CerberusMarketClient (no
+ * máximo uma leitura do site a cada 5 min), não de uma busca por item. Um anúncio só avisa uma vez enquanto continua à venda: se sair e voltar
  * (novo anúncio), avisa de novo.
  */
 @Slf4j
@@ -189,7 +190,7 @@ public class MarketWatchService {
 
     // ---------------------------------------------------------------- leitura do market
 
-    @Scheduled(initialDelayString = "${guild.market.watch-initial-delay:PT1M}", fixedDelayString = "${guild.market.watch-delay:PT2M}")
+    @Scheduled(initialDelayString = "${guild.market.watch-initial-delay:PT1M}", fixedDelayString = "${guild.market.watch-delay:PT5M}")
     public void scheduledScan() {
         if (!enabled) return;
         try {
