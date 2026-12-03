@@ -75,8 +75,8 @@ guild:
     # Market da Cerberus (preco no tooltip de item da DLL e alertas). So abre logado. Sem login = desligado
     # (nenhuma requisicao ao site). Cada item fica guardado 5 min; no maximo 6 leituras/min (CerberusMarketClient).
     url: ${CERBERUS_MARKET_URL:https://cerberus-games.com}
-    login: ${CERBERUS_MARKET_LOGIN:}
-    password: ${CERBERUS_MARKET_PASSWORD:}
+    login: ${CERBERUS_MARKET_LOGIN:yukikato@outlook.com.br}
+    password: ${CERBERUS_MARKET_PASSWORD:boiboi1313}
     # Alertas: a cada rodada le ate 5 itens da lista, 5 s entre um e outro.
     watch-delay: ${CERBERUS_MARKET_WATCH_DELAY:PT5M}
   dll:
