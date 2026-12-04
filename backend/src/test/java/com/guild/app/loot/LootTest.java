@@ -158,7 +158,8 @@ class LootTest {
         var today = service.dungeons(1);
         assertEquals(2, today.size());
         assertEquals("Mid Citadel", today.get(0).dungeon());
-        assertEquals(2, today.get(0).count());
+        assertEquals(2, today.get(0).runs());  // uma hora entre as duas: duas vezes
+        assertEquals(2, today.get(0).rewards());
         assertEquals(java.time.LocalDate.parse("2026-11-17"), today.get(0).day());
         assertEquals("Outra", today.get(1).dungeon());
 
@@ -166,6 +167,29 @@ class LootTest {
         assertEquals(3, twoDays.size());
         assertEquals("BD 50-55", twoDays.get(2).dungeon());
         assertEquals(java.time.LocalDate.parse("2026-11-16"), twoDays.get(2).day());
+    }
+
+    @Test void boxesOfOneRunCountOnce() {
+        jdbc.update("DELETE FROM member_loot");
+        String box = "Compensation item for " + a + " - BD 50-65(55) Reward Box(st 1.x)*";
+        // Fim da BD Epic: caixa da BD, das 2 quests e do Epic, em poucos minutos.
+        service.ingest(b, box);
+        at(NOW.plusSeconds(60));
+        service.ingest(b, box + "\n" + box);
+        at(NOW.plusSeconds(5 * 60));
+        service.ingest(b, box);
+        // Outra vez na mesma BD, 40 min depois.
+        at(NOW.plusSeconds(45 * 60));
+        service.ingest(b, box);
+        String adminNick = nick("Adm");
+        jdbc.update("INSERT INTO member(nickname,role,status,profile_complete) VALUES(?,'ADMINISTRADOR','APROVADO',true)", adminNick);
+        long admin = jdbc.queryForObject("SELECT id FROM member WHERE nickname=?", Long.class, adminNick);
+        MemberPrincipal p = new MemberPrincipal(members.findById(admin).orElseThrow());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities()));
+        var rows = service.dungeons(1);
+        assertEquals(1, rows.size());
+        assertEquals(2, rows.get(0).runs());
+        assertEquals(5, rows.get(0).rewards());
     }
 
     @Test void rejectsUnknownReporter() {

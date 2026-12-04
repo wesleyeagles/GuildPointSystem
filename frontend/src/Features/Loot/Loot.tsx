@@ -28,7 +28,7 @@ function DungeonsPanel() {
   const { data, isLoading, error } = useLootDungeons(days)
   const rows = data ?? []
   return (
-    <Panel title="BDs terminadas" code={data ? `${rows.reduce((n, r) => n + r.count, 0)}` : '…'}>
+    <Panel title="BDs terminadas" code={data ? `${rows.reduce((n, r) => n + r.runs, 0)}` : '…'}>
       <div className="loot-page__form">
         <label>
           Período
@@ -39,7 +39,8 @@ function DungeonsPanel() {
       </div>
       <p className="loot-page__muted">
         A BD sai do nome da recompensa ("Mid Citadel Reward Box…" = Mid Citadel, "BD 50-65(55) Reward Box…" = BD 50-55).
-        "Outra" = recompensa cujo nome não diz a BD. Dia de Brasília.
+        "Outra" = recompensa cujo nome não diz a BD. As caixas que chegam juntas no fim (BD, quests da BD, Epic)
+        contam uma vez; Caixas = quantas recebeu. Dia de Brasília.
       </p>
       {error ? <p className="loot-page__warn">{(error as Error).message}</p>
         : isLoading ? <p className="loot-page__muted">Carregando…</p>
@@ -47,7 +48,7 @@ function DungeonsPanel() {
         : (
           <table className="loot-page__table">
             <thead>
-              <tr><th>Dia</th><th>Membro</th><th>BD</th><th>Vezes</th><th>Horário</th><th>Recompensa</th></tr>
+              <tr><th>Dia</th><th>Membro</th><th>BD</th><th>Vezes</th><th>Caixas</th><th>Horário</th><th>Recompensa</th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (
@@ -55,9 +56,10 @@ function DungeonsPanel() {
                   <td className="loot-page__when">{dayLabel(r.day)}</td>
                   <td><Link to={`/profile/${r.memberId}`}>{r.nickname}</Link></td>
                   <td><span className="loot-page__dungeon">{r.dungeon}</span></td>
-                  <td>{r.count}</td>
+                  <td>{r.runs}</td>
+                  <td>{r.rewards}</td>
                   <td className="loot-page__when">
-                    {r.count > 1 ? `${hour(r.firstAt)} – ${hour(r.lastAt)}` : hour(r.firstAt)}
+                    {r.rewards > 1 ? `${hour(r.firstAt)} – ${hour(r.lastAt)}` : hour(r.firstAt)}
                   </td>
                   <td className="loot-page__items">{[...new Set(r.items)].join(' · ')}</td>
                 </tr>

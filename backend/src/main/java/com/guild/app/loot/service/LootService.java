@@ -213,8 +213,17 @@ public class LootService {
         return new Page(items, total == null ? 0 : total, pageIndex, pageSize);
     }
 
-    /** Um membro numa BD num dia de Brasília: quantas recompensas, a primeira e a última hora e os itens. */
-    public record DungeonDay(LocalDate day, long memberId, String nickname, String dungeon, int count,
+    /**
+     * Caixas da mesma BD com até este intervalo entre uma e a próxima são da mesma vez: no fim da BD chegam juntas a
+     * caixa da BD, a das quests da BD (1 ou 2) e a do Epic. Uma BD inteira leva bem mais que isso.
+     */
+    public static final Duration RUN_GAP = Duration.ofMinutes(10);
+
+    /**
+     * Um membro numa BD num dia de Brasília: {@code runs} = vezes que terminou (caixas juntas em {@link #RUN_GAP}
+     * contam uma), {@code rewards} = caixas recebidas, a primeira e a última hora e os itens.
+     */
+    public record DungeonDay(LocalDate day, long memberId, String nickname, String dungeon, int runs, int rewards,
                              Instant firstAt, Instant lastAt, List<String> items) {}
 
     /**
@@ -238,12 +247,13 @@ public class LootService {
             Key key = new Key(at.atZone(BRT).toLocalDate(), memberId, dungeon);
             DungeonDay old = out.get(key);
             if (old == null) {
-                out.put(key, new DungeonDay(key.day(), memberId, rs.getString("nickname"), dungeon, 1, at, at,
+                out.put(key, new DungeonDay(key.day(), memberId, rs.getString("nickname"), dungeon, 1, 1, at, at,
                     new ArrayList<>(List.of(item))));
             } else {
                 old.items().add(item);
-                out.put(key, new DungeonDay(old.day(), memberId, old.nickname(), dungeon, old.count() + 1,
-                    old.firstAt(), at, old.items()));
+                boolean sameRun = !at.isAfter(old.lastAt().plus(RUN_GAP));
+                out.put(key, new DungeonDay(old.day(), memberId, old.nickname(), dungeon,
+                    old.runs() + (sameRun ? 0 : 1), old.rewards() + 1, old.firstAt(), at, old.items()));
             }
         }, Timestamp.from(since));
         return out.values().stream()

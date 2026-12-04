@@ -29,7 +29,10 @@ export interface DungeonDay {
   nickname: string
   /** "Mid Citadel", "BD 50-55"… ou "Outra" quando o nome da recompensa não diz. */
   dungeon: string
-  count: number
+  /** Vezes que terminou: caixas que chegam juntas (BD + quests + Epic) contam uma. */
+  runs: number
+  /** Caixas de recompensa recebidas. */
+  rewards: number
   firstAt: string
   lastAt: string
   items: string[]
