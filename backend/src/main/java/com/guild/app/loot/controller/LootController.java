@@ -28,4 +28,10 @@ public class LootController {
                                        @RequestParam(defaultValue = "" + LootService.PAGE_SIZE) int size) {
         return service.query(nickname, item, kind, days, page, size);
     }
+
+    /** BDs terminadas com recompensa, por dia de Brasília (days=1 = hoje). */
+    @GetMapping("/dungeons")
+    public java.util.List<LootService.DungeonDay> dungeons(@RequestParam(defaultValue = "1") int days) {
+        return service.dungeons(days);
+    }
 }

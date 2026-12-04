@@ -125,6 +125,49 @@ class LootTest {
         assertEquals(0, service.query(a, "nada", null, 7, 0, 3).total());
     }
 
+    @Test void dungeonFromRewardName() {
+        assertEquals("Mid Citadel", LootService.dungeon("Mid Citadel Reward Box (Cora)(st.1.x)"));
+        assertEquals("BD 50-55", LootService.dungeon("BD 50-65(55) Reward Box(st 1.x)"));
+        assertEquals("BD 50-55", LootService.dungeon("BD 52-65(55)+ Reward Box(st 2.2)"));
+        assertEquals("Big Citadel", LootService.dungeon("Hora DarkHall Double Reward Box (Big Citadel) [Lv50"));
+        assertEquals("Big Citadel", LootService.dungeon("HDH Reward Box 1 Phase"));
+        assertEquals("Small Citadel", LootService.dungeon("Dark Hall BD (Small Citadel) Reward Box [Cora"));
+        assertEquals("Hell Forge", LootService.dungeon("Hell Forge Reward Box 1 Phase"));
+        assertEquals("Elf Hall", LootService.dungeon("Elf Hall Reward Box"));
+        assertEquals("BD 36-45", LootService.dungeon("BD 36-45 Reward Box (Cora)"));
+        assertNull(LootService.dungeon("Talic Reward Box [Common]"));
+    }
+
+    @Test void dungeonsPerBrasiliaDay() {
+        jdbc.update("DELETE FROM member_loot");
+        // 02:30 UTC de 17/11 ainda é 16/11 em Brasília.
+        at(Instant.parse("2026-11-17T02:30:00Z"));
+        service.ingest(b, "Compensation item for " + a + " - BD 50-65(55) Reward Box(st 1.2)*");
+        at(NOW);
+        service.ingest(b, "Compensation item for " + a + " - Mid Citadel Reward Box (Cora)(st.1.x)*");
+        at(NOW.plusSeconds(3600));
+        service.ingest(b, "Compensation item for " + a + " - Mid Citadel Reward Box (Cora)(st.1.x)*\n"
+            + "Compensation item for " + a + " - Talic Reward Box [Common]*\n"
+            + a + " has acquired Not A Reward.");
+        String adminNick = nick("Adm");
+        jdbc.update("INSERT INTO member(nickname,role,status,profile_complete) VALUES(?,'ADMINISTRADOR','APROVADO',true)", adminNick);
+        long admin = jdbc.queryForObject("SELECT id FROM member WHERE nickname=?", Long.class, adminNick);
+        MemberPrincipal p = new MemberPrincipal(members.findById(admin).orElseThrow());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities()));
+
+        var today = service.dungeons(1);
+        assertEquals(2, today.size());
+        assertEquals("Mid Citadel", today.get(0).dungeon());
+        assertEquals(2, today.get(0).count());
+        assertEquals(java.time.LocalDate.parse("2026-11-17"), today.get(0).day());
+        assertEquals("Outra", today.get(1).dungeon());
+
+        var twoDays = service.dungeons(2);
+        assertEquals(3, twoDays.size());
+        assertEquals("BD 50-55", twoDays.get(2).dungeon());
+        assertEquals(java.time.LocalDate.parse("2026-11-16"), twoDays.get(2).day());
+    }
+
     @Test void rejectsUnknownReporter() {
         AppException e = assertThrows(AppException.class, () -> service.ingest("ninguem" + UUID.randomUUID(), a + " has acquired X."));
         assertEquals(403, e.getStatus().value());

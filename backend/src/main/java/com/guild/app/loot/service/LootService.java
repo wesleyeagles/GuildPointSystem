@@ -17,7 +17,11 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +50,33 @@ public class LootService {
     private static final Pattern ACQUIRED = Pattern.compile("^(\\S{1,32}) has acquired (.+?)\\.?$");
     private static final Pattern OBTAINED = Pattern.compile("^(\\S{1,32}) has obtained (\\d{1,6}) (.+?)\\.?$");
     private static final Pattern REWARD = Pattern.compile("^Compensation item for (\\S{1,32}) -\\s*(.+?)\\*?$");
+
+    /** Dia da guild: o resumo de BDs junta por dia de Brasília. */
+    public static final ZoneId BRT = ZoneId.of("America/Sao_Paulo");
+
+    /**
+     * BD pelo nome da recompensa: a caixa traz o nome ("Mid Citadel Reward Box (Cora)(st.1.x)" é da Mid Citadel,
+     * "BD 50-65(55) Reward Box(st 1.x)" é da BD 50-55). A ordem importa: "Hora DarkHall"/HDH é a Big Citadel, o
+     * "Dark Hall" sozinho é a Small Citadel.
+     */
+    private static final List<Map.Entry<Pattern, String>> DUNGEONS = List.of(
+        Map.entry(Pattern.compile("(?i)big citadel|hora ?dark ?hall|\\bHDH\\b"), "Big Citadel"),
+        Map.entry(Pattern.compile("(?i)mid(dle)? citadel"), "Mid Citadel"),
+        Map.entry(Pattern.compile("(?i)small citadel|dark ?hall"), "Small Citadel"),
+        Map.entry(Pattern.compile("(?i)hell forge"), "Hell Forge"),
+        Map.entry(Pattern.compile("(?i)elf hall|hall of elves"), "Elf Hall"),
+        Map.entry(Pattern.compile("5[02]-65 ?\\(55\\)|50-55"), "BD 50-55"),
+        Map.entry(Pattern.compile("46-50"), "BD 46-50"),
+        Map.entry(Pattern.compile("41-48"), "BD 41-48"),
+        Map.entry(Pattern.compile("36-45"), "BD 36-45"),
+        Map.entry(Pattern.compile("31-35"), "BD 31-35"));
+
+    /** A BD de uma recompensa pelo nome do item; null se o nome não diz. */
+    public static String dungeon(String item) {
+        if (item == null) return null;
+        for (Map.Entry<Pattern, String> d : DUNGEONS) if (d.getKey().matcher(item).find()) return d.getValue();
+        return null;
+    }
 
     private final JdbcTemplate jdbc;
     private final MemberRepository members;
@@ -132,9 +163,9 @@ public class LootService {
         return true;
     }
 
-    /** seenBy = quantos membros com a DLL viram a mesma linha. */
+    /** seenBy = quantos membros com a DLL viram a mesma linha; dungeon = BD da recompensa (só REWARD; null se não sabe). */
     public record Row(long id, long memberId, String nickname, String looter, Kind kind, String item, int quantity,
-                      Instant lootedAt, int seenBy) {}
+                      Instant lootedAt, int seenBy, String dungeon) {}
 
     /** Uma página da consulta: {@code total} = linhas no filtro inteiro. */
     public record Page(List<Row> items, long total, int page, int size) {}
@@ -177,8 +208,49 @@ public class LootService {
                 + " ORDER BY l.looted_at DESC, l.id DESC LIMIT ? OFFSET ?",
             (r, n) -> new Row(r.getLong("id"), r.getLong("member_id"), r.getString("nickname"),
                 r.getString("looter"), Kind.valueOf(r.getString("kind")), r.getString("item"), r.getInt("quantity"),
-                r.getTimestamp("looted_at").toInstant(), r.getInt("seen")), pageArgs.toArray());
+                r.getTimestamp("looted_at").toInstant(), r.getInt("seen"),
+                "REWARD".equals(r.getString("kind")) ? dungeon(r.getString("item")) : null), pageArgs.toArray());
         return new Page(items, total == null ? 0 : total, pageIndex, pageSize);
+    }
+
+    /** Um membro numa BD num dia de Brasília: quantas recompensas, a primeira e a última hora e os itens. */
+    public record DungeonDay(LocalDate day, long memberId, String nickname, String dungeon, int count,
+                             Instant firstAt, Instant lastAt, List<String> items) {}
+
+    /**
+     * Administrador+: BDs terminadas com recompensa, por dia de Brasília, membro e BD, de hoje e dos {@code days}-1
+     * dias antes. Sai de cada "Compensation item" que a DLL leu; recompensa sem BD no nome fica como "Outra".
+     */
+    @Transactional(readOnly = true)
+    public List<DungeonDay> dungeons(int days) {
+        SecurityUtils.requireRole(Role.ADMINISTRADOR);
+        int span = Math.max(1, Math.min(days, (int) KEEP.toDays()));
+        Instant since = LocalDate.now(clock.withZone(BRT)).minusDays(span - 1L).atStartOfDay(BRT).toInstant();
+        record Key(LocalDate day, long memberId, String dungeon) {}
+        Map<Key, DungeonDay> out = new LinkedHashMap<>();
+        jdbc.query("""
+            SELECT l.member_id,m.nickname,l.item,l.looted_at FROM member_loot l JOIN member m ON m.id=l.member_id
+            WHERE l.kind='REWARD' AND l.looted_at>=? ORDER BY l.looted_at, l.id""", rs -> {
+            long memberId = rs.getLong("member_id");
+            String item = rs.getString("item");
+            Instant at = rs.getTimestamp("looted_at").toInstant();
+            String dungeon = Optional.ofNullable(dungeon(item)).orElse("Outra");
+            Key key = new Key(at.atZone(BRT).toLocalDate(), memberId, dungeon);
+            DungeonDay old = out.get(key);
+            if (old == null) {
+                out.put(key, new DungeonDay(key.day(), memberId, rs.getString("nickname"), dungeon, 1, at, at,
+                    new ArrayList<>(List.of(item))));
+            } else {
+                old.items().add(item);
+                out.put(key, new DungeonDay(old.day(), memberId, old.nickname(), dungeon, old.count() + 1,
+                    old.firstAt(), at, old.items()));
+            }
+        }, Timestamp.from(since));
+        return out.values().stream()
+            .sorted(Comparator.comparing(DungeonDay::day).reversed()
+                .thenComparing(DungeonDay::nickname, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(DungeonDay::firstAt))
+            .toList();
     }
 
     private static String like(String text) {

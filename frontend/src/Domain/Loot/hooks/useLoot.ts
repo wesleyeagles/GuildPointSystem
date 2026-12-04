@@ -17,6 +17,32 @@ export interface LootRow {
   lootedAt: string
   /** Quantos membros com a DLL viram a mesma linha. */
   seenBy: number
+  /** BD da recompensa pelo nome do item (só REWARD; null se o nome não diz). */
+  dungeon: string | null
+}
+
+/** Um membro numa BD num dia de Brasília (Admin → Loot, BDs terminadas). */
+export interface DungeonDay {
+  /** yyyy-mm-dd, dia de Brasília. */
+  day: string
+  memberId: number
+  nickname: string
+  /** "Mid Citadel", "BD 50-55"… ou "Outra" quando o nome da recompensa não diz. */
+  dungeon: string
+  count: number
+  firstAt: string
+  lastAt: string
+  items: string[]
+}
+
+/** BDs terminadas com recompensa: hoje (days=1) e os dias antes. */
+export function useLootDungeons(days: number) {
+  return useQuery({
+    queryKey: ['loot', 'dungeons', days],
+    queryFn: () => apiClient<DungeonDay[]>(`/loot/dungeons?days=${days}`),
+    refetchInterval: 30_000,
+    placeholderData: (previous) => previous,
+  })
 }
 
 export interface LootPage {

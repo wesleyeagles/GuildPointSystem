@@ -48,6 +48,21 @@
     .loot-page__muted { margin: 0 theme.$spacing-sm; }
   }
 
+  &__dungeon {
+    display: inline-block;
+    margin-left: theme.$spacing-sm;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: theme.$color-success;
+    font-size: 0.8rem;
+    white-space: nowrap;
+
+    td > &:first-child { margin-left: 0; }
+  }
+
+  &__items { color: theme.$color-text-muted; font-size: 0.85rem; }
+
   &__when { white-space: nowrap; color: theme.$color-text-muted; font-variant-numeric: tabular-nums; }
 
   &__kind {

@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LOOT_PAGE_SIZE, useLoot, type LootKind, type LootQuery } from '@/Domain/Loot/hooks/useLoot'
+import { LOOT_PAGE_SIZE, useLoot, useLootDungeons, type LootKind, type LootQuery } from '@/Domain/Loot/hooks/useLoot'
 import { Button } from '@/Shared/ui/components/Button/Button'
 import { SCHEDULE_TIME_ZONE } from '@/Shared/utils/scheduleTimeZone'
 import { Panel } from '@/Shared/ui/components/Panel/Panel'
@@ -16,6 +16,58 @@ const DAYS = [1, 7, 30, 90]
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE, dateStyle: 'short', timeStyle: 'medium' })
+const hour = (iso: string) =>
+  new Date(iso).toLocaleTimeString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE, hour: '2-digit', minute: '2-digit' })
+/** yyyy-mm-dd → dd/mm. */
+const dayLabel = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`
+const DUNGEON_DAYS = [1, 2, 7]
+
+/** BDs terminadas com recompensa, por dia de Brasília: sai do nome de cada "Compensation item". */
+function DungeonsPanel() {
+  const [days, setDays] = useState(1)
+  const { data, isLoading, error } = useLootDungeons(days)
+  const rows = data ?? []
+  return (
+    <Panel title="BDs terminadas" code={data ? `${rows.reduce((n, r) => n + r.count, 0)}` : '…'}>
+      <div className="loot-page__form">
+        <label>
+          Período
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            {DUNGEON_DAYS.map((d) => <option key={d} value={d}>{d === 1 ? 'Hoje' : `Últimos ${d} dias`}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="loot-page__muted">
+        A BD sai do nome da recompensa ("Mid Citadel Reward Box…" = Mid Citadel, "BD 50-65(55) Reward Box…" = BD 50-55).
+        "Outra" = recompensa cujo nome não diz a BD. Dia de Brasília.
+      </p>
+      {error ? <p className="loot-page__warn">{(error as Error).message}</p>
+        : isLoading ? <p className="loot-page__muted">Carregando…</p>
+        : rows.length === 0 ? <p className="loot-page__muted">Nenhuma BD com recompensa nesse período.</p>
+        : (
+          <table className="loot-page__table">
+            <thead>
+              <tr><th>Dia</th><th>Membro</th><th>BD</th><th>Vezes</th><th>Horário</th><th>Recompensa</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={`${r.day}-${r.memberId}-${r.dungeon}`}>
+                  <td className="loot-page__when">{dayLabel(r.day)}</td>
+                  <td><Link to={`/profile/${r.memberId}`}>{r.nickname}</Link></td>
+                  <td><span className="loot-page__dungeon">{r.dungeon}</span></td>
+                  <td>{r.count}</td>
+                  <td className="loot-page__when">
+                    {r.count > 1 ? `${hour(r.firstAt)} – ${hour(r.lastAt)}` : hour(r.firstAt)}
+                  </td>
+                  <td className="loot-page__items">{[...new Set(r.items)].join(' · ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+    </Panel>
+  )
+}
 
 /**
  * Admin → Loot: o que os membros pegaram, lido pela DLL (1.49.0+) no chat do sistema do jogo. Só aparece o loot
@@ -44,6 +96,7 @@ export function LootPage() {
 
   return (
     <div className="loot-page">
+      <DungeonsPanel />
       <Panel title="Loot dos membros" code={data ? `${total}` : '…'}>
         <div className="loot-page__form">
           <label>Membro<input value={nickname} onChange={(e) => filter(setNickname)(e.target.value)} placeholder="Todos" /></label>
@@ -80,7 +133,10 @@ export function LootPage() {
                   <tr key={r.id}>
                     <td className="loot-page__when">{when(r.lootedAt)}</td>
                     <td><Link to={`/profile/${r.memberId}`}>{r.nickname}</Link></td>
-                    <td>{r.item}</td>
+                    <td>
+                      {r.item}
+                      {r.dungeon && <span className="loot-page__dungeon" title="BD pelo nome da recompensa">{r.dungeon}</span>}
+                    </td>
                     <td>{r.quantity}</td>
                     <td>
                       <span className={`loot-page__kind loot-page__kind--${r.kind.toLowerCase()}`} title={KIND_TITLES[r.kind]}>
