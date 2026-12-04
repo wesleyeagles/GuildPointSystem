@@ -72,10 +72,11 @@ guild:
     # Tradutor do chat (MyMemory, gratuito). Com um e-mail de contato a cota diaria sobe de ~5 mil para ~50 mil caracteres.
     mymemory-email: ${MYMEMORY_EMAIL:}
   market:
-    # Market da Cerberus (preco no tooltip de item da DLL). So abre logado: conta descartavel da guild.
+    # Market da Cerberus (preco no tooltip de item da DLL). DESLIGADO desde 04/12/2026: duas contas banidas
+    # por "auction bot". Sem login o backend nao chama o site; so religar com acordo da staff da Cerberus.
     url: ${CERBERUS_MARKET_URL:https://cerberus-games.com}
-    login: ${CERBERUS_MARKET_LOGIN:yukikato@outlook.com.br}
-    password: ${CERBERUS_MARKET_PASSWORD:boiboi1313}
+    login: ${CERBERUS_MARKET_LOGIN:}
+    password: ${CERBERUS_MARKET_PASSWORD:}
   dll:
     # Only trusted reverse proxies may supply X-Forwarded-For; use the actual Coolify proxy CIDR.
     trusted-proxies: ${DLL_TRUSTED_PROXIES:127.0.0.1/32,::1/128}
