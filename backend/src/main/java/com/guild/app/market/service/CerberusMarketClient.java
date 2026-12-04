@@ -54,6 +54,9 @@ public class CerberusMarketClient implements MarketSource {
     }
 
     @Override
+    public boolean enabled() { return !login.isBlank(); }
+
+    @Override
     public synchronized Optional<List<MarketPage.Listing>> listings(String code) {
         if (login.isBlank() || clock.instant().isBefore(pausedUntil)) return Optional.empty();
         try {

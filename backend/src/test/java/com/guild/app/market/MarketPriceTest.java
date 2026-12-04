@@ -74,6 +74,7 @@ class MarketPriceTest {
     static String nick(String prefix) { return prefix + UUID.randomUUID().toString().replace("-", "").substring(0, 8); }
 
     @BeforeEach void setup() {
+        when(source.enabled()).thenReturn(true);
         approved = nick("Mkt");
         approvedId = member(approved, "APROVADO");
         pending = nick("Pen");
@@ -132,13 +133,21 @@ class MarketPriceTest {
         price(unlisted, "iwshi28").andExpect(status().isForbidden());           // aprovado, mas fora da lista
         price("NinguemAqui", "iwshi28").andExpect(status().isForbidden());
         price(approved, "../etc").andExpect(status().isBadRequest());
-        verifyNoInteractions(source);
+        verify(source, never()).listings(anyString());
     }
 
     @Test void gameAccessOnlyForTheList() throws Exception {
         mvc.perform(get("/api/market/game/access").param("character", approved)).andExpect(status().isNoContent());
         mvc.perform(get("/api/market/game/access").param("character", unlisted)).andExpect(status().isNotFound());
         mvc.perform(get("/api/market/game/access").param("character", pending)).andExpect(status().isNotFound());
+    }
+
+    @Test void marketOffTurnsTheTooltipOffForEveryone() throws Exception {
+        when(source.enabled()).thenReturn(false);
+        mvc.perform(get("/api/market/game/access").param("character", approved)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/market/game/price").param("character", approved).param("code", "iwshi28"))
+            .andExpect(status().isForbidden());
+        verify(source, never()).listings(anyString());
     }
 
     @Test void onlyTheLeaderEditsTheList() throws Exception {

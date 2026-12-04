@@ -66,9 +66,10 @@ public class MarketPriceService {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM market_price_user WHERE member_id=?)", Boolean.class, memberId));
     }
 
-    /** Membro aprovado da lista que usa este personagem. */
+    /** Membro aprovado da lista que usa este personagem; vazio para todos com o market desligado. */
     @Transactional(readOnly = true)
     public Optional<Member> user(String character) {
+        if (!source.enabled()) return Optional.empty();
         if (character == null || character.isBlank() || character.length() > 32) return Optional.empty();
         return members.findByGameCharacter(character.strip()).stream()
             .filter(MarketPriceService::eligible).filter(m -> listed(m.getId())).findFirst();
