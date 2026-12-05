@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { useMemberRanking } from '@/Domain/Member/hooks/useMembers'
 import { Button } from '@/Shared/ui/components/Button/Button'
 import { MemberClassIcon } from '@/Shared/ui/components/MemberClassIcon/MemberClassIcon'
-import type { PartyBoard } from '@/Features/Party/Party.types'
+import { partyKindLabel, type PartyBoard, type PartyKind } from '@/Features/Party/Party.types'
 import '@/Features/Auth/Auth.styles.scss'
 import './PartyLfgAddModal.styles.scss'
 
 interface PartyLfgAddModalProps {
   board: PartyBoard
+  /** List the members go to (the open tab); the Exp list follows the queue schedule. */
+  kind: PartyKind
   /** Member being added right now (shows the spinner on their row). */
   addingId: number | null
   onAdd: (memberId: number) => void
@@ -18,7 +20,7 @@ interface PartyLfgAddModalProps {
  * Admin picker: approved members who are neither in a PT nor on the waiting list. Stays open so
  * several members can be added in a row; each one leaves the list as soon as the board updates.
  */
-export function PartyLfgAddModal({ board, addingId, onAdd, onClose }: PartyLfgAddModalProps) {
+export function PartyLfgAddModal({ board, kind, addingId, onAdd, onClose }: PartyLfgAddModalProps) {
   const { data: members = [], isLoading } = useMemberRanking()
   const [search, setSearch] = useState('')
 
@@ -44,7 +46,7 @@ export function PartyLfgAddModal({ board, addingId, onAdd, onClose }: PartyLfgAd
     <div className="modal-overlay" role="presentation" onClick={onClose}>
       <div className="modal-card party-lfg-add" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="auth-window-bar">
-          <span>Adicionar à lista de espera</span>
+          <span>Adicionar à lista de espera · {partyKindLabel(kind)}</span>
           <span className="auth-window-bar__code">LFP</span>
         </div>
         <div className="auth-card-content party-lfg-add__body">
@@ -79,7 +81,7 @@ export function PartyLfgAddModal({ board, addingId, onAdd, onClose }: PartyLfgAd
                     size="sm"
                     variant="secondary"
                     loading={addingId === m.id}
-                    disabled={!board.queueAccess?.open || (addingId != null && addingId !== m.id)}
+                    disabled={(kind === 'EXP' && !board.queueAccess?.open) || (addingId != null && addingId !== m.id)}
                     onClick={() => onAdd(m.id)}
                   >
                     Adicionar

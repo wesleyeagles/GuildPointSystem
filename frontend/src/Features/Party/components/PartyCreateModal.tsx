@@ -4,6 +4,8 @@ import {
   PARTY_MAP_OPTIONS,
   PARTY_SPOT_PLACEHOLDER,
   partyMapHasSpot,
+  partyKindLabel,
+  type PartyKind,
   type PartyMap,
 } from '@/Features/Party/Party.types'
 import '@/Features/Auth/Auth.styles.scss'
@@ -13,16 +15,18 @@ export type PartyCreateMode = 'member' | 'empty'
 
 interface PartyCreateModalProps {
   mode: PartyCreateMode
+  /** Board the PT goes to (the open tab). */
+  kind: PartyKind
   loading: boolean
   onClose: () => void
   onSubmit: (payload: { map: PartyMap; spot?: string }) => void
 }
 
-export function PartyCreateModal({ mode, loading, onClose, onSubmit }: PartyCreateModalProps) {
+export function PartyCreateModal({ mode, kind, loading, onClose, onSubmit }: PartyCreateModalProps) {
   const [map, setMap] = useState<PartyMap>('ETHER')
   const [spot, setSpot] = useState('')
 
-  const title = mode === 'empty' ? 'Criar PT vazia' : 'Criar PT'
+  const title = `${mode === 'empty' ? 'Criar PT vazia' : 'Criar PT'} · ${partyKindLabel(kind)}`
   const code = mode === 'empty' ? 'ORG-PT' : 'NEW-PT'
 
   const handleSubmit = (e: React.FormEvent) => {

@@ -1,4 +1,5 @@
 import { useCallback, useState, type DragEvent, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuthContext } from '@/Features/Auth/contexts/AuthContext'
 import {
   useAcceptPartyPending,
@@ -44,14 +45,19 @@ import { sellBlockedUntil } from '@/Features/Dashboard/utils/sellBlock'
 import { ConfirmDialog } from '@/Shared/ui/components/ConfirmDialog/ConfirmDialog'
 import {
   formatPartyLabel,
+  PARTY_KIND_OPTIONS,
   PARTY_MAX_MEMBERS,
+  partyKindLabel,
+  partyKindOf,
   partyMapLabel,
   type MyPartyState,
+  type PartyKind,
   type PartyMap,
   type PartyMemberSummary,
   type PartyPendingItem,
   type PartySummary,
 } from '@/Features/Party/Party.types'
+import '@/Features/Items/Items.styles.scss'
 import './Party.styles.scss'
 import { usePartyDiscordCalls, useCallPartyDiscord, type PartyDiscordCall as DiscordCall } from '@/Domain/Party/hooks/usePartyDiscord'
 import { PartyDiscordCall } from './components/PartyDiscordCall'
@@ -479,10 +485,28 @@ export function PartyPage() {
   const inParty = my.partyId != null
   const onLfg = my.lfg != null
 
+  // Exp and BD are separate boards: each tab shows its own PTs and waiting list.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedTab = searchParams.get('tab')
+  const myKind: PartyKind | null = inParty ? (my.partyKind ?? 'EXP') : my.lfg ? partyKindOf(my.lfg) : null
+  const tab: PartyKind = requestedTab === 'bd' ? 'BD' : requestedTab === 'exp' ? 'EXP' : (myKind ?? 'EXP')
+  const selectTab = (next: PartyKind) => setSearchParams({ tab: next.toLowerCase() }, { replace: true })
+  const tabParties = board?.parties.filter((p) => partyKindOf(p) === tab) ?? []
+  const tabLfg = board?.lfg.filter((e) => partyKindOf(e) === tab) ?? []
+  const countByKind = (kind: PartyKind) =>
+    (board?.parties.filter((p) => partyKindOf(p) === kind).length ?? 0) +
+    (board?.lfg.filter((e) => partyKindOf(e) === kind).length ?? 0)
+  // The 18h–06h schedule and the open/close button only gate the Exp list.
+  const tabLocked = tab === 'EXP' && lfgLocked
+  const onThisLfg = onLfg && partyKindOf(my.lfg) === tab
+
   const incoming = my.pending.filter((p) => isIncomingPending(p, my))
   const outgoing = my.pending.filter((p) => isOutgoingPending(p, my))
 
-  const handleCreateModalSubmit = (payload: { map: PartyMap; spot?: string }) => {
+  const myLfgList = sortByWaiting(board?.lfg.filter((e) => partyKindOf(e) === partyKindOf(my.lfg)) ?? [])
+
+  const handleCreateModalSubmit = (form: { map: PartyMap; spot?: string }) => {
+    const payload = { ...form, kind: tab }
     const onDone = {
       onSuccess: () => {
         setCreateModal(null)
@@ -525,6 +549,7 @@ export function PartyPage() {
       ? formatPartyLabel({
           number: my.partyNumber,
           map: my.partyMap,
+          kind: my.partyKind ?? 'EXP',
           spot: my.partySpot,
         })
       : my.partyId != null
@@ -537,6 +562,7 @@ export function PartyPage() {
       {createModal && (
         <PartyCreateModal
           mode={createModal}
+          kind={tab}
           loading={createParty.isPending || createEmptyParty.isPending}
           onClose={() => setCreateModal(null)}
           onSubmit={handleCreateModalSubmit}
@@ -643,7 +669,7 @@ export function PartyPage() {
                 Criar PT vazia
               </Button>
             )}
-            {onLfg ? (
+            {onThisLfg ? (
               <Button variant="secondary" loading={leaveLfg.isPending} onClick={() => leaveLfg.mutate(undefined, onFail)}>
                 Sair da lista de espera
               </Button>
@@ -651,24 +677,34 @@ export function PartyPage() {
               <Button
                 variant="secondary"
                 loading={upsertLfg.isPending}
-                disabled={lfgLocked}
-                title={lfgLocked ? 'A lista de espera está bloqueada no momento' : undefined}
-                onClick={() => upsertLfg.mutate({}, onFail)}
+                disabled={tabLocked}
+                title={
+                  tabLocked
+                    ? 'A lista de espera está bloqueada no momento'
+                    : onLfg
+                      ? `Sai da lista de ${partyKindLabel(partyKindOf(my.lfg))} e entra no fim da lista de ${partyKindLabel(tab)}`
+                      : undefined
+                }
+                onClick={() => upsertLfg.mutate({ kind: tab }, onFail)}
               >
-                {lfgLocked ? 'Lista de espera bloqueada' : 'Entrar na lista de espera'}
+                {tabLocked
+                  ? 'Lista de espera bloqueada'
+                  : onLfg
+                    ? `Trocar para a lista de ${partyKindLabel(tab)}`
+                    : `Entrar na lista de ${partyKindLabel(tab)}`}
               </Button>
             )}
           </div>
           {my.lfg && board && (
             <p className="party-page__lfg-status">
-              Você está na lista de espera há{' '}
+              Você está na lista de espera de {partyKindLabel(partyKindOf(my.lfg))} há{' '}
               <span className="party-my__wait">
                 <WaitingTime since={my.lfg.createdAt} />
               </span>
               {' · posição '}
-              {sortByWaiting(board.lfg).findIndex((e) => e.memberId === my.lfg!.memberId) + 1}
+              {myLfgList.findIndex((e) => e.memberId === my.lfg!.memberId) + 1}
               {' de '}
-              {board.lfg.length}
+              {myLfgList.length}
             </p>
           )}
         </Panel>
@@ -676,45 +712,64 @@ export function PartyPage() {
 
       {isLoading && <p className="party-page__empty">Carregando...</p>}
 
-      {/* Staff actions for the waiting list, above the panels (aligned with the list's column). */}
-      {board && (hasRole('MODERADOR') || my.canOrganizeParties) && (
-        <div className="party-page__lfg-toolbar">
-          {hasRole('MODERADOR') && (
-            <Button size="sm" variant="secondary" onClick={() => setLocationPointsOpen(true)}>
-              Pontos por local
-            </Button>
-          )}
-          {my.canOrganizeParties && (
-            <Button
-              size="sm"
-              variant={lfgLocked ? 'primary' : 'secondary'}
-              loading={setLfgLocked.isPending}
-              title={
-                lfgLocked
-                  ? 'Abrir a fila até a próxima troca de horário'
-                  : 'Fechar novas entradas; quem já está continua na fila'
-              }
-              onClick={() => setLfgLocked.mutate(!lfgLocked, onFail)}
-            >
-              {lfgLocked ? 'Abrir fila' : 'Fechar fila'}
-            </Button>
-          )}
-          {my.canOrganizeParties && (
-            <Button size="sm" variant="secondary" disabled={lfgLocked} onClick={() => setAddLfgOpen(true)}>
-              Adicionar membro
-            </Button>
+      {board && (
+        <div className="party-page__tabbar">
+          <div className="items-tabs party-page__tabs" role="tablist" aria-label="Tipo de PT">
+            {PARTY_KIND_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="tab"
+                aria-selected={tab === option.value}
+                className={`items-tabs__btn${tab === option.value ? ' items-tabs__btn--active' : ''}`}
+                onClick={() => selectTab(option.value)}
+              >
+                {option.label}
+                <span className="party-page__tab-count">{countByKind(option.value)}</span>
+              </button>
+            ))}
+          </div>
+          {/* Staff actions for the waiting list, above the panels (aligned with the list's column). */}
+          {(hasRole('MODERADOR') || my.canOrganizeParties) && (
+            <div className="party-page__lfg-toolbar">
+              {hasRole('MODERADOR') && (
+                <Button size="sm" variant="secondary" onClick={() => setLocationPointsOpen(true)}>
+                  Pontos por local
+                </Button>
+              )}
+              {my.canOrganizeParties && tab === 'EXP' && (
+                <Button
+                  size="sm"
+                  variant={lfgLocked ? 'primary' : 'secondary'}
+                  loading={setLfgLocked.isPending}
+                  title={
+                    lfgLocked
+                      ? 'Abrir a fila até a próxima troca de horário'
+                      : 'Fechar novas entradas; quem já está continua na fila'
+                  }
+                  onClick={() => setLfgLocked.mutate(!lfgLocked, onFail)}
+                >
+                  {lfgLocked ? 'Abrir fila' : 'Fechar fila'}
+                </Button>
+              )}
+              {my.canOrganizeParties && (
+                <Button size="sm" variant="secondary" disabled={tabLocked} onClick={() => setAddLfgOpen(true)}>
+                  Adicionar membro
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )}
 
       {board && (
         <div className="party-page__grid">
-          <Panel title="PTs abertas" code={`${board.parties.length} PT`} flush>
-            {board.parties.length === 0 ? (
+          <Panel title={`PTs abertas · ${partyKindLabel(tab)}`} code={`${tabParties.length} PT`} flush>
+            {tabParties.length === 0 ? (
               <p className="party-page__empty party-page__empty--panel">Nenhuma PT aberta.</p>
             ) : (
               <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {board.parties.map((party) => (
+                {tabParties.map((party) => (
                     <PartyCard
                       key={party.id}
                       discordCall={discord.data?.calls.find((call) => call.partyId === party.id)}
@@ -761,11 +816,11 @@ export function PartyPage() {
           </Panel>
 
           <Panel
-            title="Lista de espera"
-            code={lfgLocked ? `BLOQUEADA · ${board.lfg.length} LFP` : `${board.lfg.length} LFP`}
+            title={`Lista de espera · ${partyKindLabel(tab)}`}
+            code={tabLocked ? `BLOQUEADA · ${tabLfg.length} LFP` : `${tabLfg.length} LFP`}
             flush
             actions={
-              board.lfg.length > 0 && (
+              tabLfg.length > 0 && (
                 <input
                   type="search"
                   className="party-lfg-search"
@@ -777,12 +832,12 @@ export function PartyPage() {
               )
             }
           >
-            <PartyQueueGate access={board.queueAccess} />
-            {board.lfg.length === 0 ? (
+            {tab === 'EXP' && <PartyQueueGate access={board.queueAccess} />}
+            {tabLfg.length === 0 ? (
               <p className="party-page__empty party-page__empty--panel">Ninguém na lista de espera.</p>
             ) : (
               <PartyLfgList
-                entries={board.lfg}
+                entries={tabLfg}
                 search={lfgSearch}
                 viewerId={user?.memberId}
                 canDrag={canDragFromLfg}
@@ -819,13 +874,14 @@ export function PartyPage() {
       {addLfgOpen && board && (
         <PartyLfgAddModal
           board={board}
-          addingId={addToLfg.isPending ? (addToLfg.variables ?? null) : null}
+          kind={tab}
+          addingId={addToLfg.isPending ? (addToLfg.variables?.memberId ?? null) : null}
           onClose={closeAddLfg}
           onAdd={(memberId) =>
-            addToLfg.mutate(memberId, {
+            addToLfg.mutate({ memberId, kind: tab }, {
               onSuccess: (data) => {
                 const nickname = data.lfg.find((e) => e.memberId === memberId)?.nickname
-                showToast(`${nickname ?? 'Membro'} adicionado à lista de espera.`, 'success')
+                showToast(`${nickname ?? 'Membro'} adicionado à lista de espera de ${partyKindLabel(tab)}.`, 'success')
               },
               onError: failToast,
             })
@@ -858,7 +914,8 @@ export function PartyPage() {
           {disbandTarget && disbandTarget.memberCount > 0 ? (
             <>
               <strong>{disbandTarget.members.map((m) => m.nickname).join(', ')}</strong>{' '}
-              {disbandTarget.memberCount > 1 ? 'voltam' : 'volta'} para a lista de espera e são avisados na hora.
+              {disbandTarget.memberCount > 1 ? 'voltam' : 'volta'} para a lista de espera de{' '}
+              {partyKindLabel(partyKindOf(disbandTarget))} e são avisados na hora.
             </>
           ) : (
             'A PT está vazia e será removida.'

@@ -4,6 +4,7 @@ import java.time.Instant;
 
 public record PartyLfgEntry(
         Long memberId,
+        com.guild.app.common.enums.PartyKind kind,
         String nickname,
         String className,
         String classImageUrl,

@@ -1,5 +1,21 @@
 export type PartyMap = 'ETHER' | 'CAULDRON' | 'ELAN' | 'MB' | 'OC' | 'SEM_MAPA'
 
+/** Separate boards: EXP (farm) and BD (Battle Dungeon). Missing = EXP (boards cached before the split). */
+export type PartyKind = 'EXP' | 'BD'
+
+export const PARTY_KIND_OPTIONS: { value: PartyKind; label: string }[] = [
+  { value: 'EXP', label: 'Exp' },
+  { value: 'BD', label: 'BD' },
+]
+
+export function partyKindOf(item: { kind?: PartyKind | null } | null | undefined): PartyKind {
+  return item?.kind ?? 'EXP'
+}
+
+export function partyKindLabel(kind: PartyKind): string {
+  return kind === 'BD' ? 'BD' : 'Exp'
+}
+
 
 
 export const PARTY_MAP_OPTIONS: { value: PartyMap; label: string }[] = [
@@ -76,6 +92,8 @@ export interface PartySummary {
 
   id: number
 
+  kind?: PartyKind
+
   number: number
 
   map: PartyMap
@@ -95,6 +113,8 @@ export interface PartySummary {
 export interface PartyLfgEntry {
 
   memberId: number
+
+  kind?: PartyKind
 
   nickname: string
 
@@ -149,6 +169,8 @@ export interface MyPartyState {
   partyNumber: number | null
 
   partyMap: PartyMap | null
+
+  partyKind?: PartyKind | null
 
   partySpot: string | null
 
@@ -218,9 +240,9 @@ export interface PartyBoard {
 
 
 
-export function formatPartyLabel(party: Pick<PartySummary, 'number' | 'map' | 'spot'>): string {
+export function formatPartyLabel(party: Pick<PartySummary, 'number' | 'map' | 'spot' | 'kind'>): string {
 
-  const parts = [`PT #${party.number}`, partyMapLabel(party.map)]
+  const parts = [`PT${party.kind === 'BD' ? ' BD' : ''} #${party.number}`, partyMapLabel(party.map)]
 
   if (partyMapHasSpot(party.map) && party.spot) {
 

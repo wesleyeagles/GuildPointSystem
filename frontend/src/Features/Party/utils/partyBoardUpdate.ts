@@ -16,6 +16,7 @@ export function applyPublicBoard(old: PartyBoard, board: PublicPartyBoard): Part
       partyId: party?.id ?? null,
       partyNumber: party?.number ?? null,
       partyMap: party?.map ?? null,
+      partyKind: party ? (party.kind ?? 'EXP') : null,
       partySpot: party?.spot ?? null,
       leader: party != null && party.leaderId === me,
       lfg: board.lfg.find((e) => e.memberId === me) ?? null,

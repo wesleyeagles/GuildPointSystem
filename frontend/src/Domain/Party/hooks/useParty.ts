@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/Shared/api/client'
 import { onSocketReconnect, subscribeTopicEffect } from '@/Shared/websocket/socketClient'
 import { serverNow, trackServerTime } from '@/Shared/utils/serverClock'
-import type { PartyBoard, PartyMap, PartyMemberNotice } from '@/Features/Party/Party.types'
+import type { PartyBoard, PartyKind, PartyMap, PartyMemberNotice } from '@/Features/Party/Party.types'
 import {
   applyPublicBoard,
   needsPersonalRefetch,
@@ -85,7 +85,7 @@ export function useSetPartyNotice() {
 export function useCreateParty() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: { map: PartyMap; spot?: string }) =>
+    mutationFn: (body: { map: PartyMap; spot?: string; kind?: PartyKind }) =>
       apiClient<PartyBoard>('/parties', { method: 'POST', body }),
     onSuccess: (data) => setBoard(queryClient, data),
   })
@@ -160,7 +160,7 @@ export function useCancelPartyPending() {
 export function useUpsertPartyLfg() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: { note?: string }) =>
+    mutationFn: (body: { note?: string; kind?: PartyKind }) =>
       apiClient<PartyBoard>('/parties/lfg', { method: 'PUT', body }),
     onSuccess: (data) => setBoard(queryClient, data),
   })
@@ -197,7 +197,8 @@ export function useSetPartyLfgLocked() {
 export function useAddToPartyLfg() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (memberId: number) => apiClient<PartyBoard>(`/parties/lfg/${memberId}`, { method: 'POST' }),
+    mutationFn: ({ memberId, kind }: { memberId: number; kind: PartyKind }) =>
+      apiClient<PartyBoard>(`/parties/lfg/${memberId}?kind=${kind}`, { method: 'POST' }),
     onSuccess: (data) => setBoard(queryClient, data),
   })
 }
@@ -205,7 +206,7 @@ export function useAddToPartyLfg() {
 export function useCreatePartyForMember() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: { map: PartyMap; leaderMemberId: number }) =>
+    mutationFn: (body: { map: PartyMap; leaderMemberId: number; kind?: PartyKind }) =>
       apiClient<PartyBoard>('/parties/for-member', { method: 'POST', body }),
     onSuccess: (data) => setBoard(queryClient, data),
   })
@@ -214,7 +215,7 @@ export function useCreatePartyForMember() {
 export function useAssembleParty() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: { map: PartyMap; leaderMemberId: number; memberIds: number[] }) =>
+    mutationFn: (body: { map: PartyMap; leaderMemberId: number; memberIds: number[]; kind?: PartyKind }) =>
       apiClient<PartyBoard>('/parties/assemble', { method: 'POST', body }),
     onSuccess: (data) => setBoard(queryClient, data),
   })
@@ -223,7 +224,7 @@ export function useAssembleParty() {
 export function useCreateEmptyParty() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: { map: PartyMap; spot?: string }) =>
+    mutationFn: (body: { map: PartyMap; spot?: string; kind?: PartyKind }) =>
       apiClient<PartyBoard>('/parties/empty', { method: 'POST', body }),
     onSuccess: (data) => setBoard(queryClient, data),
   })

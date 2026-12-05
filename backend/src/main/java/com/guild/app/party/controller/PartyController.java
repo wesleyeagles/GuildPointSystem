@@ -1,5 +1,6 @@
 package com.guild.app.party.controller;
 
+import com.guild.app.common.enums.PartyKind;
 import com.guild.app.common.enums.PartyMap;
 import com.guild.app.common.security.SecurityUtils;
 import com.guild.app.party.dto.*;
@@ -118,8 +119,8 @@ public class PartyController {
     }
 
     @PostMapping("/lfg/{memberId}")
-    public PartyBoardResponse addToLfg(@PathVariable Long memberId) {
-        return partyService.addMemberToLfg(memberId, SecurityUtils.currentMember());
+    public PartyBoardResponse addToLfg(@PathVariable Long memberId, @RequestParam(required = false) PartyKind kind) {
+        return partyService.addMemberToLfg(memberId, kind, SecurityUtils.currentMember());
     }
 
     @DeleteMapping("/lfg")

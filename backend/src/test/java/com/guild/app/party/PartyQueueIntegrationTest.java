@@ -123,7 +123,7 @@ class PartyQueueIntegrationTest {
         var ex=assertThrows(com.guild.app.common.exception.AppException.class,()->service.upsertLfg(new UpsertLfgRequest(null),principal(outsider)));
         assertTrue(ex.getMessage().contains("Fila fechada"));
         service.upsertLfg(new UpsertLfgRequest("ainda aqui"),principal(a)); // quem já está pode editar a nota
-        assertThrows(com.guild.app.common.exception.AppException.class,()->service.addMemberToLfg(outsider,principal(admin)));
+        assertThrows(com.guild.app.common.exception.AppException.class,()->service.addMemberToLfg(outsider,null,principal(admin)));
         assertEquals(List.of(a,b,c),order());
         service.setLfgLocked(new PartyLfgLockRequest(false),principal(admin));
         assertFalse(service.getPublicSnapshot().lfgLocked());
@@ -154,5 +154,30 @@ class PartyQueueIntegrationTest {
         change(c,1);
         service.assembleParty(new AssemblePartyRequest(PartyMap.ELAN,c,List.of(c)),principal(admin));
         assertEquals(0,points(c));
+    }
+    @Test void bdListAndPartiesAreSeparateFromExp() {
+        var bd=com.guild.app.common.enums.PartyKind.BD;
+        // Switching to the BD list moves the member to the end of that list; BD ignores the closed Exp queue.
+        service.setLfgLocked(new PartyLfgLockRequest(true),principal(admin));
+        var entry=service.upsertLfg(new UpsertLfgRequest(null,bd),principal(a)).my().lfg();
+        assertEquals(bd,entry.kind());assertNotEquals(since,entry.createdAt());
+        long outsider=member("MEMBRO");
+        service.addMemberToLfg(outsider,bd,principal(admin));
+        assertThrows(com.guild.app.common.exception.AppException.class,
+            ()->service.upsertLfg(new UpsertLfgRequest(null,com.guild.app.common.enums.PartyKind.EXP),principal(a)));
+        service.setLfgLocked(new PartyLfgLockRequest(false),principal(admin));
+        // BD PTs only take members from the BD list.
+        service.createEmptyParty(new CreatePartyRequest(PartyMap.ELAN,null,bd),principal(admin));
+        long party=jdbc.queryForObject("SELECT id FROM party WHERE kind='BD' ORDER BY id DESC LIMIT 1",Long.class);
+        assertThrows(com.guild.app.common.exception.AppException.class,
+            ()->service.moveMember(party,new MovePartyMemberRequest(b,null),principal(admin)));
+        service.moveMember(party,new MovePartyMemberRequest(a,null),principal(admin));
+        service.moveMember(party,new MovePartyMemberRequest(outsider,null),principal(admin));
+        var board=service.getBoard(principal(a));
+        assertEquals(bd,board.my().partyKind());
+        assertEquals(bd,board.parties().stream().filter(p->p.id()==party).findFirst().orElseThrow().kind());
+        // Leaving a BD PT returns the member to the BD list.
+        service.leave(party,principal(outsider));
+        assertEquals(bd,service.getBoard(principal(outsider)).my().lfg().kind());
     }
 }
