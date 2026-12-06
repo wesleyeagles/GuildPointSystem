@@ -42,14 +42,17 @@ import java.util.regex.Pattern;
 public class LootService {
     public static final Duration MERGE = Duration.ofMinutes(2);
     public static final Duration KEEP = Duration.ofDays(90);
-    public static final int MAX_LINES = 50, MAX_LINE = 300, MAX_ITEM = 120;
+    public static final int MAX_LINES = 50, MAX_LINE = 300, MAX_ITEM = 120, MAX_SOURCE = 200;
 
-    public enum Kind { DROP, PARTY, REWARD }
+    /** BOX = item que saiu de uma caixa de recompensa aberta (a DLL 1.59.0+ compara as bolsas; não vem do chat). */
+    public enum Kind { DROP, PARTY, REWARD, BOX }
 
     private static final Pattern PREFIX = Pattern.compile("^\\[\\d+]\\s*:\\s*");
     private static final Pattern ACQUIRED = Pattern.compile("^(\\S{1,32}) has acquired (.+?)\\.?$");
     private static final Pattern OBTAINED = Pattern.compile("^(\\S{1,32}) has obtained (\\d{1,6}) (.+?)\\.?$");
     private static final Pattern REWARD = Pattern.compile("^Compensation item for (\\S{1,32}) -\\s*(.+?)\\*?$");
+    /** Linha montada pela DLL, não pelo chat: "EliDabliu opened BD 50-65(55) Reward Box(st 1.4) and got 70 Red ...". */
+    private static final Pattern BOX = Pattern.compile("^(\\S{1,32}) opened (.{1,200}?) and got (\\d{1,6}) (.+?)$");
 
     /** Dia da guild: o resumo de BDs junta por dia de Brasília. */
     public static final ZoneId BRT = ZoneId.of("America/Sao_Paulo");
@@ -85,7 +88,10 @@ public class LootService {
     /** Testes: relógio fixo. */
     public void useClock(Clock value) { clock = value; }
 
-    public record Loot(String looter, Kind kind, String item, int quantity) {}
+    /** {@code source} = caixa de onde o item saiu (só BOX). */
+    public record Loot(String looter, Kind kind, String item, int quantity, String source) {
+        public Loot(String looter, Kind kind, String item, int quantity) { this(looter, kind, item, quantity, null); }
+    }
 
     /** Uma linha do chat do sistema; vazio se não for loot. */
     public static Optional<Loot> parse(String line) {
@@ -98,14 +104,21 @@ public class LootService {
         if (m.matches()) return loot(m.group(1), Kind.PARTY, m.group(3), Integer.parseInt(m.group(2)));
         m = REWARD.matcher(text);
         if (m.matches()) return loot(m.group(1), Kind.REWARD, m.group(2), 1);
+        m = BOX.matcher(text);
+        if (m.matches()) return loot(m.group(1), Kind.BOX, m.group(4), Integer.parseInt(m.group(3)), m.group(2).strip());
         return Optional.empty();
     }
 
     private static Optional<Loot> loot(String looter, Kind kind, String item, int quantity) {
+        return loot(looter, kind, item, quantity, null);
+    }
+
+    private static Optional<Loot> loot(String looter, Kind kind, String item, int quantity, String source) {
         String name = item.strip();
         if (name.isEmpty() || quantity <= 0) return Optional.empty();
         if (name.length() > MAX_ITEM) name = name.substring(0, MAX_ITEM);
-        return Optional.of(new Loot(looter, kind, name, quantity));
+        if (source != null && (source.isEmpty() || source.length() > MAX_SOURCE)) return Optional.empty();
+        return Optional.of(new Loot(looter, kind, name, quantity, source));
     }
 
     private static boolean eligible(Member m) {
@@ -135,6 +148,8 @@ public class LootService {
             Optional<Loot> parsed = parse(line);
             if (parsed.isEmpty()) continue;
             Loot loot = parsed.get();
+            // A caixa é das bolsas de quem mandou: só vale do próprio personagem.
+            if (loot.kind() == Kind.BOX && !loot.looter().equalsIgnoreCase(character.strip())) continue;
             Optional<Member> looter = looters.computeIfAbsent(loot.looter().toLowerCase(Locale.ROOT), k -> member(loot.looter()));
             if (looter.isEmpty()) continue;  // não é membro
             if (record(looter.get().getId(), loot, reporter.getId(), now)) added++;
@@ -156,16 +171,20 @@ public class LootService {
             return false;
         }
         Long id = jdbc.queryForObject("""
-            INSERT INTO member_loot(member_id,looter,kind,item,quantity,looted_at,reported_by) VALUES(?,?,?,?,?,?,?)
-            RETURNING id""", Long.class,
-            memberId, loot.looter(), loot.kind().name(), loot.item(), loot.quantity(), Timestamp.from(now), reporterId);
+            INSERT INTO member_loot(member_id,looter,kind,item,quantity,looted_at,reported_by,source)
+            VALUES(?,?,?,?,?,?,?,?) RETURNING id""", Long.class,
+            memberId, loot.looter(), loot.kind().name(), loot.item(), loot.quantity(), Timestamp.from(now), reporterId,
+            loot.source());
         jdbc.update("INSERT INTO member_loot_report(loot_id,reporter_id) VALUES(?,?)", id, reporterId);
         return true;
     }
 
-    /** seenBy = quantos membros com a DLL viram a mesma linha; dungeon = BD da recompensa (só REWARD; null se não sabe). */
+    /**
+     * seenBy = quantos membros com a DLL viram a mesma linha; dungeon = BD da recompensa (REWARD pelo item, BOX pela
+     * caixa; null se o nome não diz); source = caixa de onde o item saiu (só BOX).
+     */
     public record Row(long id, long memberId, String nickname, String looter, Kind kind, String item, int quantity,
-                      Instant lootedAt, int seenBy, String dungeon) {}
+                      Instant lootedAt, int seenBy, String dungeon, String source) {}
 
     /** Uma página da consulta: {@code total} = linhas no filtro inteiro. */
     public record Page(List<Row> items, long total, int page, int size) {}
@@ -203,13 +222,17 @@ public class LootService {
         pageArgs.add(pageSize);
         pageArgs.add((long) pageIndex * pageSize);
         List<Row> items = jdbc.query("""
-            SELECT l.id,l.member_id,m.nickname,l.looter,l.kind,l.item,l.quantity,l.looted_at,
+            SELECT l.id,l.member_id,m.nickname,l.looter,l.kind,l.item,l.quantity,l.looted_at,l.source,
                    (SELECT count(*) FROM member_loot_report r WHERE r.loot_id=l.id) AS seen""" + where
                 + " ORDER BY l.looted_at DESC, l.id DESC LIMIT ? OFFSET ?",
             (r, n) -> new Row(r.getLong("id"), r.getLong("member_id"), r.getString("nickname"),
                 r.getString("looter"), Kind.valueOf(r.getString("kind")), r.getString("item"), r.getInt("quantity"),
                 r.getTimestamp("looted_at").toInstant(), r.getInt("seen"),
-                "REWARD".equals(r.getString("kind")) ? dungeon(r.getString("item")) : null), pageArgs.toArray());
+                switch (r.getString("kind")) {
+                    case "REWARD" -> dungeon(r.getString("item"));
+                    case "BOX" -> dungeon(r.getString("source"));
+                    default -> null;
+                }, r.getString("source")), pageArgs.toArray());
         return new Page(items, total == null ? 0 : total, pageIndex, pageSize);
     }
 

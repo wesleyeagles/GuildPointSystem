@@ -103,6 +103,37 @@ class LootTest {
         assertEquals(3, count());
     }
 
+    @Test void parsesBoxContentFromTheDll() {
+        assertEquals(Optional.of(new Loot("EliDabliu", Kind.BOX, "Red Cartella Emblem(st.1.4)*", 10,
+                "BD 50-65(55) Reward Box(st 1.4)")),
+            LootService.parse("EliDabliu opened BD 50-65(55) Reward Box(st 1.4) and got 10 Red Cartella Emblem(st.1.4)*"));
+        assertEquals(Optional.of(new Loot("Eli", Kind.BOX, "Shard", 4,
+                "2x BD 50-65(55) Reward Box(st 1.4) + Big Citadel Reward Box (Cora)(st.1.4)")),
+            LootService.parse("Eli opened 2x BD 50-65(55) Reward Box(st 1.4) + Big Citadel Reward Box (Cora)(st.1.4) and got 4 Shard"));
+        assertTrue(LootService.parse("Eli opened Box and got 0 Shard").isEmpty());
+        assertTrue(LootService.parse("Eli opened Box and got Shard").isEmpty());
+    }
+
+    @Test void boxContentOnlyFromTheOwnerAndShowsTheBox() {
+        jdbc.update("DELETE FROM member_loot");
+        String box = "BD 50-65(55) Reward Box(st 1.4)";
+        // Outro membro não manda o conteúdo da caixa de A.
+        assertEquals(0, service.ingest(b, a + " opened " + box + " and got 10 Gold"));
+        assertEquals(2, service.ingest(a, a + " opened " + box + " and got 10 Gold\n" + a + " opened " + box + " and got 1 Emblem"));
+        assertEquals(box, jdbc.queryForObject("SELECT source FROM member_loot WHERE member_id=? AND item='Gold'", String.class, aId));
+        String adminNick = nick("Adm");
+        jdbc.update("INSERT INTO member(nickname,role,status,profile_complete) VALUES(?,'ADMINISTRADOR','APROVADO',true)", adminNick);
+        long admin = jdbc.queryForObject("SELECT id FROM member WHERE nickname=?", Long.class, adminNick);
+        MemberPrincipal p = new MemberPrincipal(members.findById(admin).orElseThrow());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities()));
+        Page page = service.query(a, null, "box", 7, 0, 10);
+        assertEquals(2, page.total());
+        assertEquals(box, page.items().get(0).source());
+        assertEquals("BD 50-55", page.items().get(0).dungeon());
+        // Caixa não conta como BD terminada.
+        assertTrue(service.dungeons(1).isEmpty());
+    }
+
     @AfterEach void logout() { SecurityContextHolder.clearContext(); }
 
     @Test void pagesNewestFirst() {

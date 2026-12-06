@@ -6,11 +6,12 @@ import { SCHEDULE_TIME_ZONE } from '@/Shared/utils/scheduleTimeZone'
 import { Panel } from '@/Shared/ui/components/Panel/Panel'
 import './Loot.styles.scss'
 
-const KIND_LABELS: Record<LootKind, string> = { DROP: 'Drop', PARTY: 'PT', REWARD: 'Recompensa' }
+const KIND_LABELS: Record<LootKind, string> = { DROP: 'Drop', PARTY: 'PT', REWARD: 'Recompensa', BOX: 'Caixa' }
 const KIND_TITLES: Record<LootKind, string> = {
   DROP: 'Anúncio do servidor ("has acquired")',
   PARTY: 'Loot da PT ("has obtained")',
   REWARD: 'Recompensa de dungeon/Citadel ("Compensation item")',
+  BOX: 'Saiu de uma caixa de recompensa aberta (lido nas bolsas)',
 }
 const DAYS = [1, 7, 30, 90]
 
@@ -119,7 +120,8 @@ export function LootPage() {
         </div>
         <p className="loot-page__muted">
           Lido pela DLL (1.49.0 ou mais nova) no chat do sistema do jogo: drops anunciados pelo servidor, loot da PT e
-          recompensas de dungeon/Citadel. Só entra o que algum membro com a DLL viu. Horário de Brasília; guardado por 90 dias.
+          recompensas de dungeon/Citadel. Só entra o que algum membro com a DLL viu. Da DLL 1.59.0 em diante, o que sai das
+          caixas de recompensa abertas também entra (tipo Caixa). Horário de Brasília; guardado por 90 dias.
         </p>
         {error ? <p className="loot-page__warn">{(error as Error).message}</p>
           : isLoading ? <p className="loot-page__muted">Carregando…</p>
@@ -138,6 +140,7 @@ export function LootPage() {
                     <td>
                       {r.item}
                       {r.dungeon && <span className="loot-page__dungeon" title="BD pelo nome da recompensa">{r.dungeon}</span>}
+                      {r.source && <div className="loot-page__source">de {r.source}</div>}
                     </td>
                     <td>{r.quantity}</td>
                     <td>

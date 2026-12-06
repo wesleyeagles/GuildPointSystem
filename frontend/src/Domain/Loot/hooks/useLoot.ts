@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/Shared/api/client'
 
-/** DROP = anúncio do servidor, PARTY = loot da PT, REWARD = recompensa de dungeon/Citadel. */
-export type LootKind = 'DROP' | 'PARTY' | 'REWARD'
+/**
+ * DROP = anúncio do servidor, PARTY = loot da PT, REWARD = recompensa de dungeon/Citadel, BOX = item que saiu de uma
+ * caixa de recompensa aberta (DLL 1.59.0+, lido nas bolsas).
+ */
+export type LootKind = 'DROP' | 'PARTY' | 'REWARD' | 'BOX'
 
 /** Um loot de membro lido pela DLL (1.49.0+) no chat do sistema do jogo. */
 export interface LootRow {
@@ -17,8 +20,10 @@ export interface LootRow {
   lootedAt: string
   /** Quantos membros com a DLL viram a mesma linha. */
   seenBy: number
-  /** BD da recompensa pelo nome do item (só REWARD; null se o nome não diz). */
+  /** BD pelo nome da recompensa (REWARD) ou da caixa aberta (BOX); null se o nome não diz. */
   dungeon: string | null
+  /** Caixa de onde o item saiu (só BOX). */
+  source: string | null
 }
 
 /** Um membro numa BD num dia de Brasília (Admin → Loot, BDs terminadas). */
