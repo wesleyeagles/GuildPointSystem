@@ -39,7 +39,7 @@ public class AutoPointRuleRepository {
                 UPDATE auto_point_rule SET label=?, enabled=?, weekdays=?, shouts_before=?, shout=?, shout_en=?,
                     rg_enabled=?, rg_at=?, rg_map=?, rg_regions=?, rg_points=?,
                     presence_enabled=?, presence_from=?, presence_to=?, presence_map=?, presence_regions=?, objective_name=?,
-                    updated_at=now()
+                    shout_weekdays=?, updated_at=now()
                 WHERE id=?""",
                 r.label(), r.enabled(), r.weekdays(),
                 String.join(",", r.shoutsBefore().stream().map(String::valueOf).toList()), r.shout(), r.shoutEn(),
@@ -47,7 +47,7 @@ public class AutoPointRuleRepository {
                 rg != null ? String.join("\n", rg.regions()) : "", rg != null ? rg.points() : 0,
                 p != null, p != null ? Time.valueOf(p.from()) : null, p != null ? Time.valueOf(p.to()) : null,
                 p != null ? p.map() : null, p != null ? String.join("\n", p.regions()) : "", p != null ? p.objective() : null,
-                id);
+                r.shoutWeekdays(), id);
     }
 
     public boolean delete(long id) { return jdbc.update("DELETE FROM auto_point_rule WHERE id=?", id) > 0; }
@@ -65,7 +65,8 @@ public class AutoPointRuleRepository {
         List<Integer> shouts = Arrays.stream(Objects.toString(rs.getString("shouts_before"), "").split(","))
                 .map(String::strip).filter(s -> !s.isEmpty()).map(Integer::valueOf).toList();
         return new AutoPointRule(rs.getLong("id"), rs.getString("code"), rs.getString("label"), rs.getBoolean("enabled"),
-                rs.getInt("weekdays"), shouts, rs.getString("shout"), rs.getString("shout_en"), rg, presence);
+                rs.getInt("weekdays"), shouts, rs.getString("shout"), rs.getString("shout_en"), rg, presence,
+                rs.getInt("shout_weekdays"));
     }
 
     private static LocalTime time(ResultSet rs, String column) throws SQLException {
