@@ -176,7 +176,7 @@ class PbAutoTest {
         jdbc.update("INSERT INTO objective(name,points,type,created_by_id) VALUES('Evento Crag',7,'NORMAL',?)", admin);
         int saturday = 1 << (DayOfWeek.SATURDAY.getValue() - 1);
         rules.insert(new AutoPointRule(0, "", "Evento Crag", true, saturday, List.of(5), "Evento em Crag às 23:50", null,
-                null, new AutoPointRule.Presence(LocalTime.of(23, 50), LocalTime.of(0, 10), "Crag Mine", List.of(), "Evento Crag")));
+                null, new AutoPointRule.Presence(LocalTime.of(23, 50), LocalTime.of(0, 10), "Crag Mine", List.of(), "Evento Crag"), 127));
         service.reload();
         Instant sat2350 = Instant.parse("2026-11-22T02:50:00Z");                    // sábado 21/11 23:50 em Brasília
         clock(sat2350.minus(Duration.ofMinutes(5)).plusSeconds(5));
@@ -195,6 +195,36 @@ class PbAutoTest {
         clock(sun2350.plus(Duration.ofMinutes(20)).plusSeconds(10));
         service.tick();
         assertEquals(beforeB, points(b));
+    }
+
+    @Test void silencedWeekdayStillAwardsRg() {
+        Instant rg = Instant.parse("2026-12-16T04:52:00Z"); // independent of other tests' shout deduplication
+        jdbc.update("UPDATE auto_point_rule SET shout_weekdays=? WHERE code='COLONIA_02'", (1 << 3) | (1 << 6));
+        service.reload();
+        var previousShout = shouts.forGame(nick(a)).map(ShoutService.Shout::id);
+        clock(rg.minus(Duration.ofMinutes(12)).plusSeconds(10)); // Wednesday, silenced
+        service.tick();
+        assertEquals(previousShout, shouts.forGame(nick(a)).map(ShoutService.Shout::id));
+        place(a, "Cora HQ", "Cora Outpost", rg.minusSeconds(30));
+        long before = points(a);
+        clock(rg.plusSeconds(10));
+        service.tick();
+        assertEquals(before + 2, points(a));
+    }
+
+    @Test void shoutUsesEventWeekdayEvenWhenSentBeforeMidnight() {
+        jdbc.update("UPDATE auto_point_rule SET enabled=false");
+        rules.insert(new AutoPointRule(0, "", "Thursday midnight", true, 127, List.of(20), "Thursday event", null,
+                new AutoPointRule.Rg(LocalTime.of(0, 10), "Cora HQ", List.of(), 2), null, 1 << 3));
+        clock(Instant.parse("2026-12-10T02:50:05Z")); // Wed 23:50 Brasilia, Thursday event
+        service.tick();
+        assertEquals("Thursday event", shouts.forGame(nick(a)).orElseThrow().message());
+        long id = shouts.forGame(nick(a)).orElseThrow().id();
+        service.tick();
+        assertEquals(id, shouts.forGame(nick(a)).orElseThrow().id());
+        clock(Instant.parse("2026-12-11T02:50:05Z")); // Thu 23:50, Friday event is silenced
+        service.tick();
+        assertEquals(id, shouts.forGame(nick(a)).orElseThrow().id());
     }
 
     @Test void disabledRuleDoesNothing() {

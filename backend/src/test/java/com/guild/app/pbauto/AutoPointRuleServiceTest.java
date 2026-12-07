@@ -44,7 +44,7 @@ class AutoPointRuleServiceTest {
     static RuleRequest elan(List<Integer> days) {
         return new RuleRequest("PB Elan", true, days, List.of(10, 5), "PB Elan às 14:00", null,
                 true, "13:52", "Cora HQ", List.of("Cora Outpost"), 2L,
-                true, "13:52", "14:20", "Elan", List.of(), "PB Elan");
+                true, "13:52", "14:20", "Elan", List.of(), "PB Elan", null);
     }
 
     @Test void leaderCreatesEditsAndDeletes_memberCannot() {
@@ -57,6 +57,7 @@ class AutoPointRuleServiceTest {
         var created = service.create(elan(List.of(1, 2, 4, 6)));
         assertEquals("R" + created.id(), created.code());
         assertEquals(List.of(1, 2, 4, 6), created.weekdays());
+        assertEquals(List.of(1, 2, 3, 4, 5, 6, 7), created.shoutWeekdays());
         assertEquals("13:52", created.rgAt());
         assertEquals(List.of(), created.presenceRegions());
         assertTrue(created.objectiveMissing());                     // "PB Elan" ainda não existe na aba Objetivos
@@ -75,13 +76,33 @@ class AutoPointRuleServiceTest {
         loginAs(member("ADMINISTRADOR"));
         assertThrows(AppException.class, () -> service.create(elan(List.of())));                     // sem dia
         var noSteps = new RuleRequest("X", true, List.of(1), List.of(), null, null,
-                false, null, null, null, null, false, null, null, null, null, null);
+                false, null, null, null, null, false, null, null, null, null, null, null);
         assertThrows(AppException.class, () -> service.create(noSteps));                              // nem RG nem presença
         var badTime = new RuleRequest("X", true, List.of(1), List.of(), null, null,
-                true, "25:00", "Cora HQ", List.of(), 2L, false, null, null, null, null, null);
+                true, "25:00", "Cora HQ", List.of(), 2L, false, null, null, null, null, null, null);
         assertThrows(AppException.class, () -> service.create(badTime));
         var shoutWithoutText = new RuleRequest("X", true, List.of(1), List.of(5), "", null,
-                true, "10:00", "Cora HQ", List.of(), 2L, false, null, null, null, null, null);
+                true, "10:00", "Cora HQ", List.of(), 2L, false, null, null, null, null, null, null);
         assertThrows(AppException.class, () -> service.create(shoutWithoutText));
+    }
+
+    @Test void shoutDaysPersistSeparatelyAndOlderUpdatesPreserveThem() {
+        loginAs(member("ADMINISTRADOR"));
+        var allDays = List.of(1, 2, 3, 4, 5, 6, 7);
+        var input = new RuleRequest("PB 14h", true, allDays, List.of(5), "PB às 14h", null,
+                true, "14:00", "Cora HQ", List.of(), 2L, false, null, null, null, null, null, List.of(4, 7));
+        var saved = service.create(input);
+        assertEquals(allDays, saved.weekdays());
+        assertEquals(List.of(4, 7), saved.shoutWeekdays());
+        assertEquals(List.of(4, 7), service.list().stream().filter(r -> r.id() == saved.id()).findFirst().orElseThrow().shoutWeekdays());
+        assertEquals(List.of(4, 7), service.update(saved.id(), elan(allDays)).shoutWeekdays());
+        var muted = new RuleRequest("PB 14h", true, allDays, List.of(5), "PB às 14h", null,
+                true, "14:00", "Cora HQ", List.of(), 2L, false, null, null, null, null, null, List.of());
+        assertTrue(service.update(saved.id(), muted).shoutWeekdays().isEmpty());
+        for (int day : List.of(0, 8)) {
+            var invalid = new RuleRequest("PB", true, allDays, List.of(5), "PB", null,
+                    true, "14:00", "Cora HQ", List.of(), 2L, false, null, null, null, null, null, List.of(day));
+            assertThrows(AppException.class, () -> service.create(invalid));
+        }
     }
 }

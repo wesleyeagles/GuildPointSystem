@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AutoPointRule } from '@/Domain/AutoPoints/hooks/useAutoPoints'
 import { AutoPointsPage } from './AutoPoints'
@@ -47,8 +47,8 @@ it('creates a Tuesday/Saturday presence-only rule on the whole map', () => {
   fireEvent.click(screen.getByText('+ Nova regra'))
   fireEvent.change(screen.getByPlaceholderText('Ex.: PB Elan'), { target: { value: 'PB Big' } })
   fireEvent.click(screen.getByText('Nenhum'))                        // limpa os 7 dias
-  fireEvent.click(screen.getByText('Ter'))
-  fireEvent.click(screen.getByText('Sáb'))
+  fireEvent.click(screen.getByRole('button', { name: 'Ter' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sáb' }))
   fireEvent.click(screen.getByLabelText(/RG no local/))              // desliga o RG
   fireEvent.change(screen.getByLabelText('De'), { target: { value: '14:00' } })
   fireEvent.change(screen.getByLabelText('Até'), { target: { value: '14:30' } })
@@ -68,4 +68,33 @@ it('creates a Tuesday/Saturday presence-only rule on the whole map', () => {
     },
     expect.anything(),
   )
+})
+
+it('defaults shout days to every day and saves Thursday/Sunday without changing point days', () => {
+  state.rules = [rule]
+  render(<AutoPointsPage />)
+  fireEvent.click(screen.getByText('Editar'))
+  const days = screen.getByRole('group', { name: 'Dias do aviso (Brasília)' })
+  for (const day of ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']) {
+    expect((within(days).getByLabelText(day) as HTMLInputElement).checked).toBe(true)
+  }
+  for (const day of ['Seg', 'Ter', 'Qua', 'Sex', 'Sáb']) fireEvent.click(within(days).getByLabelText(day))
+  fireEvent.click(screen.getByText('Salvar'))
+  expect(state.save).toHaveBeenCalledWith(expect.objectContaining({
+    id: 2, body: expect.objectContaining({ weekdays: [1, 2, 3, 4, 5, 6, 7], shoutWeekdays: [4, 7] }),
+  }), expect.anything())
+})
+
+it('loads saved shout days and allows muting all days', () => {
+  state.rules = [{ ...rule, shoutWeekdays: [4, 7] }]
+  render(<AutoPointsPage />)
+  fireEvent.click(screen.getByText('Editar'))
+  const days = screen.getByRole('group', { name: 'Dias do aviso (Brasília)' })
+  expect((within(days).getByLabelText('Seg') as HTMLInputElement).checked).toBe(false)
+  fireEvent.click(within(days).getByLabelText('Qui'))
+  fireEvent.click(within(days).getByLabelText('Dom'))
+  fireEvent.click(screen.getByText('Salvar'))
+  expect(state.save).toHaveBeenCalledWith(expect.objectContaining({
+    body: expect.objectContaining({ shoutWeekdays: [], enabled: true, rgEnabled: true, presenceEnabled: true }),
+  }), expect.anything())
 })

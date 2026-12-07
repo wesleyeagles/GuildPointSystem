@@ -11,7 +11,8 @@ import java.util.List;
  * @param shoutsBefore minutos antes do início em que o "Sistema" manda {@code shout} no jogo
  */
 public record AutoPointRule(long id, String code, String label, boolean enabled, int weekdays,
-                            List<Integer> shoutsBefore, String shout, String shoutEn, Rg rg, Presence presence) {
+                            List<Integer> shoutsBefore, String shout, String shoutEn, Rg rg, Presence presence,
+                            int shoutWeekdays) {
 
     /** Quem está no local (envio da DLL com até 3 min) no horário ganha {@code points} Pontos de RG. */
     public record Rg(LocalTime at, String map, List<String> regions, long points) {}
@@ -23,6 +24,11 @@ public record AutoPointRule(long id, String code, String label, boolean enabled,
 
     public boolean runsOn(LocalDate day) {
         return (weekdays & (1 << (day.getDayOfWeek().getValue() - 1))) != 0;
+    }
+
+    /** Dias do início da rodada em Brasília; restringe somente o aviso, nunca os pontos. */
+    public boolean shoutsOn(LocalDate day) {
+        return (shoutWeekdays & (1 << (day.getDayOfWeek().getValue() - 1))) != 0;
     }
 
     /** Início da rodada do dia: horário do RG, ou o começo da presença sem RG. Os shouts contam a partir dele. */
