@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/Shared/api/client'
 import { onSocketReconnect, subscribeTopicEffect } from '@/Shared/websocket/socketClient'
-import type { EventClaim, Member, PointsModality } from '@/Domain/types/models'
+import type { AuctionCharge, EventClaim, Member, PointsModality } from '@/Domain/types/models'
 import { authKeys } from '@/Domain/Auth/hooks/useAuth'
 
 export const memberKeys = {
@@ -12,6 +12,7 @@ export const memberKeys = {
   suspended: ['members', 'suspended'] as const,
   detail: (id: number) => ['members', id] as const,
   claims: (id: number) => ['members', id, 'claims'] as const,
+  auctionCharges: (id: number) => ['members', id, 'auction-charges'] as const,
   me: ['members', 'me'] as const,
 }
 
@@ -168,6 +169,15 @@ export function useMemberClaims(id: number) {
     queryKey: memberKeys.claims(id),
     queryFn: () => apiClient<EventClaim[]>(`/members/${id}/claims`),
     enabled: id > 0,
+  })
+}
+
+/** Descontos de leilão do membro (o próprio ou Administrador+). */
+export function useMemberAuctionCharges(id: number, enabled = true) {
+  return useQuery({
+    queryKey: memberKeys.auctionCharges(id),
+    queryFn: () => apiClient<AuctionCharge[]>(`/members/${id}/auction-charges`),
+    enabled: enabled && id > 0,
   })
 }
 

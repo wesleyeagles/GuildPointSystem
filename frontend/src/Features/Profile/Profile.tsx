@@ -7,6 +7,7 @@ import {
   useDeleteMember,
   useGrantManualEvent,
   useMember,
+  useMemberAuctionCharges,
   useMemberClaims,
   useResetPassword,
   useSuspendMember,
@@ -53,6 +54,12 @@ export function ProfilePage() {
   const { data: otherProfile } = useMember(memberId ?? 0)
   const profile = id ? otherProfile : ownProfile
   const { data: claims = [] } = useMemberClaims(id ? Number(id) : 0)
+  const isStaffViewer = hasRole('ADMINISTRADOR')
+  const isOwnProfile = !id || Number(id) === user?.memberId
+  const { data: auctionCharges = [] } = useMemberAuctionCharges(
+    memberId ?? 0,
+    isOwnProfile || isStaffViewer,
+  )
   const { data: objectives = [] } = useObjectives()
   const [nickname, setNickname] = useState('')
   const [classId, setClassId] = useState(0)
@@ -92,9 +99,9 @@ export function ProfilePage() {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [repeatPassword, setRepeatPassword] = useState('')
-  const isStaff = hasRole('ADMINISTRADOR')
+  const isStaff = isStaffViewer
   const isLeader = hasRole('LIDER')
-  const isOwn = !id || Number(id) === user?.memberId
+  const isOwn = isOwnProfile
 
   useEffect(() => {
     if (!profile) return
@@ -221,6 +228,42 @@ export function ProfilePage() {
     })
     setManualObjectiveId(0)
   }
+
+  const auctionChargesSection = (
+    <section className="profile-claims">
+      <h3>Pontos de Leilão</h3>
+      {auctionCharges.length === 0 ? (
+        <p className="profile-claims__empty">Nenhum desconto de leilão.</p>
+      ) : (
+        <ul className="profile-claims__list">
+          {auctionCharges.map((charge) => {
+            const title = charge.auctionId
+              ? `Leilão #${String(charge.auctionId).padStart(3, '0')}`
+              : charge.modality === 'REVERSAO'
+                ? 'Estorno de leilão'
+                : 'Ajuste de leilão'
+            const automatic = charge.auctionId !== null
+            return (
+              <li key={charge.id}>
+                <div>
+                  <strong>{title}</strong>
+                  <span className={charge.amount < 0 ? 'profile-claims__points--debit' : undefined}>
+                    {charge.amount > 0 ? '+' : ''}
+                    {charge.amount} pts
+                  </span>
+                  {charge.items && <em className="profile-claims__items">{charge.items}</em>}
+                  <small>
+                    {new Date(charge.createdAt).toLocaleString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })}
+                    {automatic ? ' · vencedor' : ` · por ${charge.actorNickname} · ${charge.reason}`}
+                  </small>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
 
   const handleUpdateRole = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -388,6 +431,8 @@ export function ProfilePage() {
 
           {isOwn && <MemeVideoOptOut />}
 
+          {isOwn && auctionChargesSection}
+
           {/* Staff layout (2 columns): Editar Perfil | Ajustar Pontos, Resgates | Conceder Evento,
               then Papel do Membro alone. */}
           {isStaff && !isOwn && (
@@ -516,6 +561,8 @@ export function ProfilePage() {
                   Conceder
                 </Button>
               </form>
+
+              {auctionChargesSection}
 
               {isLeader && (
                 <form className="profile-form" onSubmit={handleUpdateRole}>

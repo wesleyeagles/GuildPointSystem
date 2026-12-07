@@ -144,6 +144,19 @@ export interface EventClaim {
   manual: boolean
 }
 
+/** Movimento de pontos de leilão do membro (desconto automático, ajuste manual ou estorno). */
+export interface AuctionCharge {
+  id: number
+  amount: number
+  modality: PointsModality
+  reason: string
+  /** Só no desconto automático de quem venceu. */
+  auctionId: number | null
+  items: string | null
+  actorNickname: string
+  createdAt: string
+}
+
 export interface ItemTalic {
   talicType: string
   level: number

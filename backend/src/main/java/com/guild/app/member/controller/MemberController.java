@@ -1,5 +1,6 @@
 package com.guild.app.member.controller;
 
+import com.guild.app.common.enums.Role;
 import com.guild.app.common.security.SecurityUtils;
 import com.guild.app.event.dto.EventClaimResponse;
 import com.guild.app.event.dto.ManualEventRequest;
@@ -15,7 +16,9 @@ import com.guild.app.member.dto.SuspendMemberRequest;
 import com.guild.app.member.dto.UpdateProfileRequest;
 import com.guild.app.member.dto.UpdateRoleRequest;
 import com.guild.app.member.service.MemberService;
+import com.guild.app.points.dto.AuctionChargeResponse;
 import com.guild.app.points.dto.PointsAdjustmentRequest;
+import com.guild.app.points.service.PointsService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,6 +33,7 @@ public class MemberController {
 
     private final MemberService memberService;
     private final EventService eventService;
+    private final PointsService pointsService;
 
     @GetMapping("/ranking")
     public List<MemberResponse> ranking() {
@@ -87,6 +91,13 @@ public class MemberController {
     @GetMapping("/{id}/claims")
     public List<EventClaimResponse> memberClaims(@PathVariable Long id) {
         return eventService.listClaimsForMember(id);
+    }
+
+    /** Auction charges, manual Leilão adjustments and refunds: the member themself or Administrador+. */
+    @GetMapping("/{id}/auction-charges")
+    public List<AuctionChargeResponse> auctionCharges(@PathVariable Long id) {
+        if (!id.equals(SecurityUtils.currentMember().getId())) SecurityUtils.requireRole(Role.ADMINISTRADOR);
+        return pointsService.listAuctionCharges(id);
     }
 
     @PostMapping("/{id}/manual-event")
