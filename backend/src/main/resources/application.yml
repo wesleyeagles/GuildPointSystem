@@ -42,7 +42,9 @@ guild:
       enabled: ${SCHEDULE_TEST_ALERT:true}
       lead-seconds: ${SCHEDULE_TEST_ALERT_LEAD:12}
   jwt:
-    secret: ${JWT_SECRET:change-me-in-production-use-at-least-256-bits-secret-key-here}
+    # Required: no default, so a missing secret fails at startup instead of silently
+    # signing tokens with a publicly known key. Minimum 256 bits (32+ bytes).
+    secret: ${JWT_SECRET}
     expiration-ms: 86400000
   oauth:
     frontend-url: ${OAUTH_FRONTEND_URL:http://localhost:5173}
