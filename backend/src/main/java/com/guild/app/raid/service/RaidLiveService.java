@@ -41,6 +41,9 @@ public class RaidLiveService {
     static final Duration GUILD_ONLINE = Duration.ofSeconds(15);
     /** Seta da raid (alvo marcado pelo líder): some sozinha depois disso, se ninguém tirar antes. */
     static final Duration MARK_TTL = Duration.ofMinutes(10);
+    /** Barra de HP dos aliados (fx=8): HP e debuffs enviados há no máximo isso (a DLL envia a cada 1 s com aliado perto). */
+    static final Duration PULSE_ONLINE = Duration.ofSeconds(6);
+    static final int MAX_PULSE_DEBUFFS = 12;
 
     private final RaidService raids;
     private final MemberRepository members;
@@ -71,6 +74,8 @@ public class RaidLiveService {
     private record Flag(Position position, Instant at) {}
     /** Último lugar de cada membro (em raid ou não), para os pontos de todos no mapa (fx=5). */
     private record Seen(String nickname, Position position, Instant at) {}
+    /** Último HP e debuffs de cada membro, em raid ou não, pelo nome do personagem no jogo (fx=8). */
+    private record Pulse(String character, int hp, int hpMax, List<Effect> debuffs, Position position, Instant at) {}
     /** Para o site: ageMs = há quanto tempo veio o último envio (-1 = nunca). */
     public record LiveMember(Long memberId, int level, int hp, int hpMax, int fp, int fpMax, int sp, int spMax, long ageMs,
                              List<Effect> effects) {}
@@ -81,6 +86,7 @@ public class RaidLiveService {
     private final Map<Long, Flag> flags = new ConcurrentHashMap<>();
     /** Posição de cada membro aprovado que enviou status (em raid ou não), só em memória. */
     private final Map<Long, Seen> seen = new ConcurrentHashMap<>();
+    private final Map<Long, Pulse> pulses = new ConcurrentHashMap<>();
     /** Bandeira da guild: Administrador/Líder fora de raid; todos os membros veem (fx=5). Uma por membro. */
     private final Map<Long, Flag> guildFlags = new ConcurrentHashMap<>();
     /** Seta da raid: uma por raid (id da raid -> alvo), só em memória. */
@@ -233,6 +239,9 @@ public class RaidLiveService {
             if (report.position() != null) seen.put(member.getId(), new Seen(member.getNickname(), report.position(), now));
             else seen.remove(member.getId());
             Position here = report.position();
+            pulses.put(member.getId(), new Pulse(character, report.vitals().hp(), report.vitals().hpMax(),
+                report.effects().stream().filter(Effect::debuff).limit(MAX_PULSE_DEBUFFS).toList(), here, now));
+            Long self = member.getId();
             enemies.report(member, here == null ? null : new EnemyRadarService.Spot(here.map(), here.x(), here.z()), report.enemies());
             RaidView raid = current.byMember().get(member.getId());
             if (raid == null) {
@@ -242,14 +251,14 @@ public class RaidLiveService {
                     else guildFlags.put(member.getId(), new Flag(report.flag().position(), now));
                 }
                 if (fx < 5) continue;
-                return Optional.of("N\n" + guildLines(now, fx));
+                return Optional.of("N\n" + guildLines(now, fx, self, here));
             }
             live.put(member.getId(), new Live(report.vitals(), report.effects(), report.position(), now));
             dirty.add(raid.id());
             // Oculto: continua enviando a cada 1 s (DLL 1.7.0+ recebe "O"), mas sem raid para mostrar.
             // A DLL 1.6.0 recebe 204 e passa a enviar a cada 10 s.
             boolean hidden = raid.members().stream().anyMatch(m -> m.id().equals(member.getId()) && m.hidden());
-            if (hidden) return withEffects ? Optional.of(fx >= 5 ? OBSERVED + guildLines(now, fx) : OBSERVED) : Optional.empty();
+            if (hidden) return withEffects ? Optional.of(fx >= 5 ? OBSERVED + guildLines(now, fx, self, here) : OBSERVED) : Optional.empty();
             // Oculto não marca o mapa (nem vê a raid); qualquer outro integrante coloca ou tira a própria bandeira.
             if (report.flag() != null) {
                 if (report.flag().position() == null) flags.remove(member.getId());
@@ -260,7 +269,7 @@ public class RaidLiveService {
                 if (report.target().kind() == null) marks.remove(raid.id());
                 else marks.put(raid.id(), new Mark(report.target().kind(), report.target().serial(), now));
             }
-            return Optional.of(fx >= 5 ? render(raid, now, fx) + guildLines(now, fx) : render(raid, now, fx));
+            return Optional.of(fx >= 5 ? render(raid, now, fx) + guildLines(now, fx, self, here) : render(raid, now, fx));
         }
         return Optional.empty();
     }
@@ -271,8 +280,30 @@ public class RaidLiveService {
      * inimigas ("W") e os inimigos vistos ("X"); fx=7: também as guilds aliadas ("A"), ver
      * {@link EnemyRadarService#gameLines(boolean)}.
      */
-    private String guildLines(Instant now, int fx) {
-        return fx >= 6 ? guildLines(now) + enemies.gameLines(fx >= 7) : guildLines(now);
+    private String guildLines(Instant now, int fx, Long self, Position here) {
+        String out = fx >= 6 ? guildLines(now) + enemies.gameLines(fx >= 7) : guildLines(now);
+        return fx >= 8 ? out + pulseLines(now, self, here) : out;
+    }
+
+    /**
+     * fx=8: "V<TAB>personagem<TAB>hp<TAB>hpMax<TAB>idade em ms<TAB>debuffs" de cada membro no mesmo mapa de quem
+     * pediu (sem ele), para a barra de HP em cima dos aliados: o jogo só recebe o HP de outro jogador enquanto ele
+     * está selecionado. Debuffs: "tipo,icone" separados por ';' (vazio = nenhum).
+     */
+    private String pulseLines(Instant now, Long self, Position here) {
+        if (here == null) return "";
+        var out = new StringBuilder();
+        for (var e : pulses.entrySet()) {
+            Pulse p = e.getValue();
+            if (e.getKey().equals(self) || p.position() == null || p.position().map() != here.map() || p.hpMax() <= 0) continue;
+            long age = Duration.between(p.at(), now).toMillis();
+            if (age < 0 || age > PULSE_ONLINE.toMillis()) continue;
+            var debuffs = new StringJoiner(";");
+            for (Effect d : p.debuffs()) debuffs.add(d.type() + "," + d.icon());
+            out.append("V\t").append(clean(p.character())).append('\t').append(p.hp()).append('\t').append(p.hpMax())
+                .append('\t').append(age).append('\t').append(debuffs).append('\n');
+        }
+        return out.toString();
     }
 
     private String guildLines(Instant now) {
@@ -331,6 +362,7 @@ public class RaidLiveService {
         Instant limit = clock.instant().minus(KEEP);
         live.values().removeIf(l -> l.at().isBefore(limit));
         seen.values().removeIf(l -> l.at().isBefore(limit));
+        pulses.values().removeIf(l -> l.at().isBefore(limit));
         Instant markLimit = clock.instant().minus(MARK_TTL);
         marks.values().removeIf(m -> m.at().isBefore(markLimit));
     }

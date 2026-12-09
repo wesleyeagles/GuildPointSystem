@@ -144,7 +144,8 @@ public class RaidController {
         // fora de raid responde "N" + essas linhas em vez de 204.
         // fx=6 (DLL 1.53.0+): também as guilds inimigas ("W") e os inimigos vistos ("X") do radar.
         // fx=7 (DLL 1.64.0+): também as guilds aliadas ("A"), para a barra de HP em cima delas.
-        return live.report(character, body, Math.max(0, Math.min(fx, 7))).map(ResponseEntity::ok)
+        // fx=8 (DLL 1.64.0+): também o HP e os debuffs dos membros no mesmo mapa ("V"), para essa barra.
+        return live.report(character, body, Math.max(0, Math.min(fx, 8))).map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
     }
 }

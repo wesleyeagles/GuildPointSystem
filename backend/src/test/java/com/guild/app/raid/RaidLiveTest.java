@@ -107,6 +107,29 @@ class RaidLiveTest {
         assertTrue(healer.ageMs() >= 0);
     }
 
+    String report(String character, String body, int fx) throws Exception {
+        return mvc.perform(post("/api/raids/game/status").param("character", character).param("fx", String.valueOf(fx))
+                .contentType(MediaType.TEXT_PLAIN).content(body))
+            .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test void allyBarsGetTheHpAndDebuffsOfMembersOnTheSameMapOnlyWithFx8() throws Exception {
+        // Fora de raid: cada um manda HP, efeitos (1 debuff + 1 buff) e posição; só os do mesmo mapa voltam.
+        report(otherNick, "50\t300\t800\t0\t300\t0\t40\nE\t1,5,3,D,47,Vulnerability;0,2,1,B,9,Tempo\nL\t7\t100\t200", 8);
+        report(outsiderNick, "50\t10\t800\t0\t300\t0\t40\nE\t\nL\t8\t100\t200", 8);
+        String text = report(leaderNick, "55\t900\t1000\t300\t400\t50\t60\nE\t\nL\t7\t110\t210", 8);
+        var pulses = Arrays.stream(text.split("\n")).filter(l -> l.startsWith("V\t")).toList();
+        assertEquals(1, pulses.size(), text);  // o outro mapa e o próprio ficam de fora
+        var v = pulses.get(0).split("\t", -1);
+        assertEquals(otherNick, v[1]);
+        assertEquals("300", v[2]);
+        assertEquals("800", v[3]);
+        assertTrue(Long.parseLong(v[4]) >= 0);
+        assertEquals("1,47", v[5]);  // só o debuff, "tipo,icone"
+        // fx=7 (DLL anterior) recusaria a linha "V": não vai.
+        assertFalse(report(leaderNick, "55\t900\t1000\t300\t400\t50\t60\nE\t\nL\t7\t110\t210", 7).contains("V\t"));
+    }
+
     @Test void rosterChangesAreSeenOnTheNextReport() throws Exception {
         var raid = raids.create("Raid", as(leaderId));
         assertTrue(report(otherNick, "50\t1\t2\t1\t2\t1\t2").isEmpty());
