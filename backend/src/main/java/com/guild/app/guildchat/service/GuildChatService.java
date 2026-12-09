@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -74,25 +76,70 @@ public class GuildChatService {
         return new String[] {name, own};
     }
 
+    /** Lista nativa do Buddy &gt; Guild de uma guild, como a DLL 1.67.1+ de um membro dela mandou por último. */
+    private record Snapshot(Instant at, String lines) {}
+    private final Map<String, Snapshot> snapshots = new ConcurrentHashMap<>();
+    /** Lista nativa mais velha que isso (ninguém da guild com a DLL aberta) cai para os dados do site. */
+    public static final Duration SNAPSHOT_FRESH = Duration.ofMinutes(5);
+    public static final int MAX_ROSTER = 120;
+    private static final Pattern NICK = Pattern.compile("^[A-Za-z0-9_-]{2,16}$");
+    private Clock clock = Clock.systemUTC();
+
+    /** Testes: relógio fixo. */
+    void useClock(Clock value) { clock = value; }
+
     /**
-     * Buddy &gt; Guild unificado: membros aprovados das OUTRAS guilds da lista (pela última guild que a DLL deles
-     * informou), "nick TAB online(0/1) TAB local" por linha; local = região do mini-mapa, senão o mapa, vazio se
-     * offline. Mesmos 403/404 do {@link #exchange}.
+     * Buddy &gt; Guild unificado: membros das OUTRAS guilds da lista, "nick TAB online(0/1) TAB local" por linha
+     * (local vazio offline). Mesmos 403/404 do {@link #exchange}.
+     * <p>{@code nativeList} (DLL 1.67.1+): a lista do Buddy &gt; Guild do próprio jogo de quem chama, no mesmo formato;
+     * vira a lista daquela guild para os outros (todos os membros, com ou sem conta no site, online e local do jogo).
+     * Guild sem lista nativa recente usa os membros aprovados do site cuja DLL informou essa guild.
      */
     @Transactional
-    public String roster(String character, String guild) {
+    public String roster(String character, String guild, String nativeList) {
         String own = check(character, guild)[1];
+        Instant now = clock.instant();
+        if (nativeList != null && !nativeList.isBlank()) {
+            String lines = parseNative(nativeList);
+            if (!lines.isEmpty()) snapshots.put(own, new Snapshot(now, lines));
+        }
         List<String> guilds = radar.allyNames();
+        StringBuilder out = new StringBuilder();
+        List<String> fallback = new java.util.ArrayList<>();
+        for (String g : guilds) {
+            if (g.equals(own)) continue;
+            Snapshot s = snapshots.get(g);
+            if (s != null && s.at().plus(SNAPSHOT_FRESH).isAfter(now)) out.append(s.lines());
+            else fallback.add(g);
+        }
+        if (fallback.isEmpty()) return out.toString();
         Map<String, String> guildOf = new HashMap<>();
         jdbc.query("SELECT character_name, guild_name FROM member_game_guild",
             rs -> { guildOf.put(rs.getString(1), rs.getString(2)); });
-        StringBuilder out = new StringBuilder();
         for (MemberRosterService.Row row : roster.rows()) {
             String g = guildOf.get(row.nick().toLowerCase(Locale.ROOT));
-            if (g == null || g.equals(own) || !guilds.contains(g)) continue;
+            if (g == null || !fallback.contains(g)) continue;
             String place = row.online() ? (row.region() != null && !row.region().isBlank() ? row.region() : row.map()) : null;
             out.append(clean(row.nick())).append('\t').append(row.online() ? 1 : 0).append('\t')
                .append(place == null ? "" : clean(place)).append('\n');
+        }
+        return out.toString();
+    }
+
+    public String roster(String character, String guild) { return roster(character, guild, null); }
+
+    /** Linhas válidas da lista nativa (nick do RF, 0/1, local até 63), sem repetir nick; até {@link #MAX_ROSTER}. */
+    static String parseNative(String body) {
+        StringBuilder out = new StringBuilder();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String line : body.split("\n")) {
+            if (seen.size() == MAX_ROSTER) break;
+            String[] f = line.replace("\r", "").split("\t", -1);
+            if (f.length != 3 || !NICK.matcher(f[0]).matches() || !(f[1].equals("0") || f[1].equals("1"))) continue;
+            if (!seen.add(f[0].toLowerCase(Locale.ROOT))) continue;
+            String place = f[1].equals("1") ? clean(f[2]) : "";
+            if (place.length() > 63) place = place.substring(0, 63);
+            out.append(f[0]).append('\t').append(f[1]).append('\t').append(place).append('\n');
         }
         return out.toString();
     }

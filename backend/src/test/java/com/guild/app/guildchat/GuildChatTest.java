@@ -65,7 +65,11 @@ class GuildChatTest {
         member(altNick, "APROVADO");
         allies("BlackLisT", "BIackLisT");
     }
+    @Autowired com.guild.app.guildchat.service.GuildChatService service;
+
     @AfterEach void cleanup() {
+        // Listas nativas ficam em memória no serviço: sem limpar, valeriam para o próximo teste.
+        ((java.util.Map<?, ?>) org.springframework.test.util.ReflectionTestUtils.getField(service, "snapshots")).clear();
         jdbc.update("DELETE FROM enemy_guild");
         org.springframework.test.util.ReflectionTestUtils.setField(radar, "allies", null);
         jdbc.update("DELETE FROM member_game_guild WHERE character_name IN (?, ?)", mainNick.toLowerCase(), altNick.toLowerCase());
@@ -138,5 +142,23 @@ class GuildChatTest {
         assertTrue(after.contains(altNick + "\t0\t\n"), after);  // sem status recente: offline, sem local
         mvc.perform(get("/api/guild-chat/game/roster").param("character", mainNick).param("guild", "Outra"))
             .andExpect(status().isNotFound());
+    }
+
+    String rosterPost(String character, String guild, String body) throws Exception {
+        return mvc.perform(post("/api/guild-chat/game/roster").param("character", character).param("guild", guild)
+                .contentType(new MediaType("text", "plain", java.nio.charset.StandardCharsets.UTF_8)).content(body))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test void nativeListOfOneGuildIsWhatTheOtherSees() throws Exception {
+        // A DLL do alt manda a lista inteira do Buddy > Guild do jogo: membros sem conta no site entram também.
+        rosterPost(altNick, "BIackLisT", "SemConta\t1\tCora HQ\nOffDude\t0\tOffline\nnome invalido\t1\tX\nSemConta\t0\t\n");
+        String main = rosterPost(mainNick, "BlackLisT", "");
+        assertTrue(main.contains("SemConta\t1\tCora HQ\n"), main);
+        assertTrue(main.contains("OffDude\t0\t\n"), main);  // offline: sem local (o jogo escreve "Offline")
+        assertFalse(main.contains("invalido"), main);
+        assertEquals(2, main.split("\n").length, main);     // nick repetido entra uma vez
+        // A própria guild nunca volta para quem mandou.
+        assertFalse(rosterPost(altNick, "BIackLisT", "").contains("SemConta"));
     }
 }

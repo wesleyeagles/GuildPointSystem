@@ -28,4 +28,11 @@ public class GuildChatController {
     public String roster(@RequestParam(required = false) String character, @RequestParam(required = false) String guild) {
         return service.roster(character, guild);
     }
+
+    /** DLL 1.67.1+: manda a lista do Buddy &gt; Guild do próprio jogo no corpo (mesmo formato) e recebe a das outras. */
+    @PostMapping(value = "/game/roster", produces = "text/plain;charset=UTF-8")
+    public String rosterWithNative(@RequestParam(required = false) String character, @RequestParam(required = false) String guild,
+                                   @RequestBody(required = false) String body) {
+        return service.roster(character, guild, body);
+    }
 }
