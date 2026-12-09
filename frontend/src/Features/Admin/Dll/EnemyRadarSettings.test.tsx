@@ -5,7 +5,8 @@ import { EnemyRadarSettings } from './EnemyRadarSettings'
 const state = vi.hoisted(() => ({
   data: {
     canConfigure: true,
-    guilds: [{ id: 7, name: 'Betrayed', createdAt: '2026-11-26T20:00:00Z' }],
+    guilds: [{ id: 7, name: 'Betrayed', createdAt: '2026-11-26T20:00:00Z', ally: false },
+      { id: 8, name: 'BIackLisT', createdAt: '2026-12-09T20:00:00Z', ally: true }],
     sightings: [
       { nick: 'Judas', guild: 'Betrayed', map: 'Crag Mind Field', region: 'Portal', seenBy: 'Scout', ageSeconds: 4 },
       { nick: 'MaterWelon', guild: 'Betrayed', map: null, region: null, seenBy: 'Scout', ageSeconds: 130 },
@@ -37,6 +38,11 @@ it('lets admins add a guild without spaces and remove one', () => {
   expect(state.add).toHaveBeenCalledWith('BIackLisT', expect.anything())
   fireEvent.click(screen.getByTitle('Tirar Betrayed do radar'))
   expect(state.remove).toHaveBeenCalledWith(7, expect.anything())
+})
+
+it('leaves our own guilds out of the radar', () => {
+  render(<EnemyRadarSettings />)
+  expect(screen.queryByText('BIackLisT')).not.toBeInTheDocument()
 })
 
 it('members only see the list', () => {

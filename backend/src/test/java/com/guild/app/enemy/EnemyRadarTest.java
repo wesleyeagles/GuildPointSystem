@@ -108,6 +108,32 @@ class EnemyRadarTest {
         assertFalse(after.contains("Judas") || after.contains("W\t"), after);
     }
 
+    @Test void allyGuildsGoOnlyToTheNewDllAndNeverIntoTheRadar() throws Exception {
+        radar.add(new EnemyRadarService.NewGuild("Betrayed"), as(adminId));
+        assertThrows(AppException.class, () -> radar.add(new EnemyRadarService.NewGuild("BIackLisT", true), as(scoutId)));
+        radar.add(new EnemyRadarService.NewGuild("BIackLisT", true), as(adminId));
+        radar.add(new EnemyRadarService.NewGuild("BlackLisT", true), as(adminId));
+        // Mesma guild não pode estar nas duas listas.
+        assertThrows(AppException.class, () -> radar.add(new EnemyRadarService.NewGuild("Betrayed", true), as(adminId)));
+        assertThrows(AppException.class, () -> radar.add(new EnemyRadarService.NewGuild("BlackLisT"), as(adminId)));
+        var view = radar.view(as(scoutId));
+        assertEquals(List.of("Betrayed", "BIackLisT", "BlackLisT"), view.guilds().stream().map(EnemyRadarService.EnemyGuild::name).toList());
+        assertEquals(List.of(false, true, true), view.guilds().stream().map(EnemyRadarService.EnemyGuild::ally).toList());
+        // fx=7 recebe as aliadas; fx=6 não (a DLL antiga recusaria a linha "A").
+        String fresh = report(otherNick, 7, VITALS + "\nL\t1\t0\t0");
+        assertTrue(fresh.contains("A\tBIackLisT\n") && fresh.contains("A\tBlackLisT\n") && fresh.contains("W\tBetrayed\n"), fresh);
+        assertFalse(fresh.contains("W\tBlackLisT") || fresh.contains("W\tBIackLisT"), fresh);
+        String old = report(otherNick, 6, VITALS + "\nL\t1\t0\t0");
+        assertFalse(old.contains("A\t"), old);
+        // Aliado nunca vira ponto vermelho, mesmo se uma DLL mandar.
+        report(scoutNick, 7, VITALS + "\nL\t3\t0\t0\nX\tWakYeng\tBlackLisT\t1\t1");
+        assertFalse(report(otherNick, 7, VITALS).contains("WakYeng"));
+        // Tirar a aliada tira a linha "A".
+        long id = radar.view(as(adminId)).guilds().stream().filter(g -> g.name().equals("BlackLisT")).findFirst().orElseThrow().id();
+        radar.remove(id, as(adminId));
+        assertFalse(report(otherNick, 7, VITALS).contains("A\tBlackLisT"));
+    }
+
     String marker(String character, String dead) throws Exception {
         var request = get("/api/marker/game").param("character", character);
         if (dead != null) request = request.param("dead", dead);

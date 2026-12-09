@@ -18,6 +18,7 @@ export function EnemyRadarSettings() {
   const remove = useRemoveEnemyGuild()
   const [name, setName] = useState('')
   if (!data) return null
+  const guilds = data.guilds.filter((g) => !g.ally)
 
   const fail = (e: unknown) => showToast(e instanceof Error ? e.message : 'Não foi possível salvar.', 'error')
   const submit = (e: FormEvent) => {
@@ -34,7 +35,7 @@ export function EnemyRadarSettings() {
   }
 
   return (
-    <Panel title="Radar de guilds inimigas" code={`${data.guilds.length}`} className="market-watch">
+    <Panel title="Radar de guilds inimigas" code={`${guilds.length}`} className="market-watch">
       <p className="dll-admin__muted">
         A DLL de cada membro lê a guild de quem está por perto. Quem for de uma guild da lista aparece como ponto
         vermelho no mapa do jogo (M) para todos os membros, por 15 segundos depois da última vez que alguém viu.
@@ -56,11 +57,11 @@ export function EnemyRadarSettings() {
         </form>
       )}
 
-      {data.guilds.length === 0 ? (
+      {guilds.length === 0 ? (
         <p className="dll-admin__muted">Nenhuma guild no radar.</p>
       ) : (
         <div className="chat-translator__chips">
-          {data.guilds.map((g) => (
+          {guilds.map((g) => (
             <span key={g.id} className="chat-translator__chip">
               {g.name}
               {data.canConfigure && (

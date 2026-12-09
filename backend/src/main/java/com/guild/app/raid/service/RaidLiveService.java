@@ -268,10 +268,11 @@ public class RaidLiveService {
     /**
      * fx=5: "G<TAB>nick<TAB>mapa,x,z<TAB>idade" de cada membro com posição recente (todos, em raid ou não; a DLL
      * pula o próprio) e "B<TAB>nick<TAB>mapa,x,z<TAB>idade" de cada bandeira da guild. fx=6: também as guilds
-     * inimigas ("W") e os inimigos vistos ("X"), ver {@link EnemyRadarService#gameLines()}.
+     * inimigas ("W") e os inimigos vistos ("X"); fx=7: também as guilds aliadas ("A"), ver
+     * {@link EnemyRadarService#gameLines(boolean)}.
      */
     private String guildLines(Instant now, int fx) {
-        return fx >= 6 ? guildLines(now) + enemies.gameLines() : guildLines(now);
+        return fx >= 6 ? guildLines(now) + enemies.gameLines(fx >= 7) : guildLines(now);
     }
 
     private String guildLines(Instant now) {
