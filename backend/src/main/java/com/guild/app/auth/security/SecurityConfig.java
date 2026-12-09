@@ -123,6 +123,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/cw-attendance/game").permitAll()
                         // Loot dos membros lido no chat do sistema pela DLL: so aceita personagem de membro aprovado.
                         .requestMatchers(HttpMethod.POST, "/api/loot/game").permitAll()
+                        // /guild unificado pela DLL: so aceita personagem de membro aprovado de uma guild aliada.
+                        .requestMatchers(HttpMethod.POST, "/api/guild-chat/game").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/guild-chat/game/roster").permitAll()
                         // Mapa de recursos pela DLL: so aceita personagem de membro aprovado.
                         .requestMatchers(HttpMethod.POST, "/api/resources/game").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/pb-history/game").permitAll()

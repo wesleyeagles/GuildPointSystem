@@ -38,7 +38,7 @@ public class MemberRosterService {
     private volatile Cached cached;
 
     /** Uma linha por membro; tempos em segundos ate agora (-1 = nunca visto / sem dado). */
-    record Row(String nick, boolean online, String map, String region, long stillSeconds, long seenSeconds, long expSeconds) {
+    public record Row(String nick, boolean online, String map, String region, long stillSeconds, long seenSeconds, long expSeconds) {
         String line() {
             return clean(nick) + "\t" + (online ? 1 : 0) + "\t" + clean(map) + "\t" + clean(region) + "\t"
                     + stillSeconds + "\t" + seenSeconds + "\t" + expSeconds + "\n";
@@ -62,7 +62,8 @@ public class MemberRosterService {
                 && m.isProfileComplete() && m.getDeletedAt() == null && m.getSuspendedAt() == null);
     }
 
-    List<Row> rows() {
+    /** Todas as linhas (cache de 5 s); também usado pelo Buddy > Guild unificado (GuildChatService). */
+    public List<Row> rows() {
         Instant now = clock.instant();
         Cached c = cached;
         if (c != null && c.at().plus(CACHE).isAfter(now)) return c.rows();
