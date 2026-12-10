@@ -127,6 +127,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/guild-chat/game").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/guild-chat/game/roster").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/guild-chat/game/roster").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/chat-groups/game").permitAll()
                         // Mapa de recursos pela DLL: so aceita personagem de membro aprovado.
                         .requestMatchers(HttpMethod.POST, "/api/resources/game").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/pb-history/game").permitAll()
