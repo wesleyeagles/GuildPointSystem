@@ -172,8 +172,12 @@ public class GuildChatService {
         return out.toString();
     }
 
-    private static String clean(String text) {
-        String out = text.replaceAll("\\p{Cntrl}", " ").strip();
+    // A quebra de linha do chat do jogo fica no texto como LF + 12 espaços; a DLL 1.67.0/1.67.1 manda isso como 13
+    // espaços ("chegue             i aqui") e o chat de quem recebe quebra em outro lugar, com o buraco no meio.
+    private static final Pattern GAME_WRAP = Pattern.compile("[\\n ] {12}");
+
+    public static String clean(String text) {
+        String out = GAME_WRAP.matcher(text).replaceAll("").replaceAll("\\p{Cntrl}", " ").strip();
         return out.length() > MAX_TEXT ? out.substring(0, MAX_TEXT) : out;
     }
 

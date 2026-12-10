@@ -1,6 +1,7 @@
 package com.guild.app.guildchat;
 
 import com.guild.app.guildchat.service.GuildChatRelay;
+import com.guild.app.guildchat.service.GuildChatService;
 import com.guild.app.websocket.WebSocketPublisher;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -88,6 +89,14 @@ class GuildChatTest {
         assertFalse(main.contains("bora CW"), main);
         // Cursor novo: não repete.
         assertFalse(exchange(altNick, "BIackLisT", cursor(alt), "", 200).contains("bora CW"));
+    }
+
+    @Test void gameLineWrapIsRemoved() {
+        // DLL 1.67.0/1.67.1: a quebra do chat (LF + 12 espaços) chega como 13 espaços.
+        assertEquals("esse amuleto de 12% de hp lacrado",
+                GuildChatService.clean("esse amuleto de 12% d" + " ".repeat(13) + "e hp lacrado"));
+        assertEquals("ab", GuildChatService.clean("a\n" + " ".repeat(12) + "b"));
+        assertEquals("a  b", GuildChatService.clean("a  b"));
     }
 
     @Test void cannotSpeakForSomeoneElse() throws Exception {
