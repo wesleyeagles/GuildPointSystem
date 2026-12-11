@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
@@ -198,11 +199,19 @@ public class LootService {
         Instant since = clock.instant().minus(Duration.ofDays(Math.max(1, Math.min(days, KEEP.toDays()))));
         StringBuilder where = new StringBuilder(" FROM member_loot l JOIN member m ON m.id=l.member_id WHERE l.looted_at>?");
         List<Object> args = new ArrayList<>(List.of(Timestamp.from(since)));
-        if (nickname != null && !nickname.isBlank()) {
-            where.append(" AND (m.nickname ILIKE ? OR l.looter ILIKE ?)");
-            String like = "%" + like(nickname) + "%";
-            args.add(like);
-            args.add(like);
+        // Vários nicks separados por vírgula, ponto e vírgula ou espaço (nick do jogo não tem espaço): qualquer um serve.
+        List<String> nicks = nickname == null ? List.of()
+            : Arrays.stream(nickname.split("[,;\\s]+")).filter(s -> !s.isBlank()).limit(20).toList();
+        if (!nicks.isEmpty()) {
+            where.append(" AND (");
+            for (int i = 0; i < nicks.size(); i++) {
+                if (i > 0) where.append(" OR ");
+                where.append("m.nickname ILIKE ? OR l.looter ILIKE ?");
+                String like = "%" + like(nicks.get(i)) + "%";
+                args.add(like);
+                args.add(like);
+            }
+            where.append(")");
         }
         if (item != null && !item.isBlank()) {
             where.append(" AND l.item ILIKE ?");

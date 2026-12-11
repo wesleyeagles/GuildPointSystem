@@ -102,7 +102,7 @@ export function LootPage() {
       <DungeonsPanel />
       <Panel title="Loot dos membros" code={data ? `${total}` : '…'}>
         <div className="loot-page__form">
-          <label>Membro<input value={nickname} onChange={(e) => filter(setNickname)(e.target.value)} placeholder="Todos" /></label>
+          <label>Membro<input value={nickname} onChange={(e) => filter(setNickname)(e.target.value)} placeholder="Todos (vírgula separa)" /></label>
           <label>Item<input value={item} onChange={(e) => filter(setItem)(e.target.value)} placeholder="Qualquer item" /></label>
           <label>
             Tipo

@@ -1,0 +1,57 @@
+.member-inventory {
+  &__muted { color: theme.$color-text-muted; font-size: 0.85rem; margin: 0 0 theme.$spacing-sm; }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: theme.$spacing-sm;
+    margin-bottom: theme.$spacing-sm;
+
+    .member-inventory__muted { margin: 0; }
+    input { max-width: 220px; }
+  }
+
+  &__bags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: theme.$spacing-md;
+  }
+
+  &__bag { display: flex; flex-direction: column; gap: 4px; }
+  &__bag-name { color: theme.$color-text-muted; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(5, 40px);
+    gap: 3px;
+  }
+
+  &__cell {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid theme.$color-border;
+    border-radius: 3px;
+    background: theme.$metal-900;
+    transition: opacity 0.15s;
+
+    &--empty { background: theme.$metal-950; }
+    &--dim { opacity: 0.2; }
+  }
+
+  &__letter { color: theme.$color-text-muted; font-weight: 600; }
+
+  &__qty {
+    position: absolute;
+    right: 2px;
+    bottom: 0;
+    font-size: 0.7rem;
+    color: theme.$color-text;
+    text-shadow: 0 0 2px #000, 0 0 2px #000;
+  }
+}

@@ -29,6 +29,7 @@ import { Panel } from '@/Shared/ui/components/Panel/Panel'
 import { formatLastLogin } from '@/Shared/utils/memberLastLogin'
 import { publicAssetUrl } from '@/Shared/utils/publicAssetUrl'
 import { SCHEDULE_TIME_ZONE } from '@/Shared/utils/scheduleTimeZone'
+import { MemberInventory } from './MemberInventory'
 import { MemeVideoOptOut } from './MemeVideoOptOut'
 import './Profile.styles.scss'
 
@@ -594,6 +595,8 @@ export function ProfilePage() {
           )}
         </div>
       )}
+
+      {isStaff && !isDeleted && <MemberInventory memberId={profile.id} />}
 
       {canDelete && (
         <Panel title="Zona de perigo" variant="danger" code="ADM" className="profile-danger">
