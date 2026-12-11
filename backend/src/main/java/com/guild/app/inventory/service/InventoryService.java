@@ -174,7 +174,7 @@ public class InventoryService {
         return jdbc.query(con -> {
             var ps = con.prepareStatement("""
                 SELECT category,game_index,game_code,name,icon_id,sprite_sheet,sprite_cols FROM game_lua_item
-                WHERE """ + where + " ORDER BY id");
+                WHERE\s""" + where + " ORDER BY id");
             ps.setArray(1, con.createArrayOf("text", values));
             return ps;
         }, (r, i) -> new Candidate(r.getString("name"), r.getString("game_code"), new ItemResponse.GameIcon(
