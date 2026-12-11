@@ -39,7 +39,10 @@ public class InventoryService {
 
     private final JdbcTemplate jdbc;
     private final MemberRepository members;
-    private final Clock clock;
+    private Clock clock = Clock.systemUTC();
+
+    /** Testes: relógio fixo. */
+    public void useClock(Clock value) { clock = value; }
 
     /** Uma pilha das bolsas: bag 0..4, slot 0..19, como no jogo. */
     public record Stack(int bag, int slot, String item, String code, int quantity) {}
