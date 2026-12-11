@@ -214,6 +214,9 @@ public class LootService {
             catch (IllegalArgumentException e) { throw new AppException("Tipo inválido.", HttpStatus.BAD_REQUEST); }
             where.append(" AND l.kind=?");
             args.add(k.name());
+            // Tipo Caixa: só a recompensa final. A caixa que saiu de outra caixa (Normal DarkHall Box, Mid Citadel
+            // Normal Reward Box…) ainda vai ser aberta, e o que sair dela entra de novo.
+            if (k == Kind.BOX) where.append(" AND l.item !~* '(reward|darkhall) box'");
         }
         int pageSize = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
         int pageIndex = Math.max(0, page);

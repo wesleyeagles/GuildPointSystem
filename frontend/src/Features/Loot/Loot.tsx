@@ -139,9 +139,7 @@ export function LootPage() {
                     <td><Link to={`/profile/${r.memberId}`}>{r.nickname}</Link></td>
                     <td>
                       {r.item}
-                      {r.dungeon && <span className="loot-page__dungeon" title="BD pelo nome da recompensa">{r.dungeon}</span>}
-                      {r.source && <div className="loot-page__source">de {r.source}</div>}
-                    </td>
+                      {r.dungeon && <span className="loot-page__dungeon" title="BD pelo nome da recompensa">{r.dungeon}</span>}                    </td>
                     <td>{r.quantity}</td>
                     <td>
                       <span className={`loot-page__kind loot-page__kind--${r.kind.toLowerCase()}`} title={KIND_TITLES[r.kind]}>
