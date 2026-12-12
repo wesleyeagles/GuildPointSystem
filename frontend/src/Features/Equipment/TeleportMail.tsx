@@ -37,8 +37,16 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
   const source = history.find(batch => batch.id === continuation)
   const family = source ? history.filter(batch => batch.id === continuation || batch.request?.continuationOf === continuation) : []
   const nearbyNames = new Set(nearby.data?.sender.toLowerCase() === sender.trim().toLowerCase() ? nearby.data.names.map(name => name.toLowerCase()) : [])
+  const seen = new Set<string>()
   const eligible = members.filter(m => (!!reward || (source ? source.request?.recipients.some(name => name.toLowerCase() === m.nickname.toLowerCase()) && (audience !== 'nearby' || nearbyNames.has(m.nickname.toLowerCase())) :
       audience === 'nearby' ? nearbyNames.has(m.nickname.toLowerCase()) : m.level === 50)) && m.nickname.toLocaleLowerCase() !== sender.trim().toLocaleLowerCase())
+    .filter(member => {
+      if (reward) return true
+      const key = member.nickname.toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
     .sort((a, b) => a.nickname.localeCompare(b.nickname, 'pt-BR'))
   const usedClaims = new Set(reward ? batches.data?.batches.flatMap(batch => batch.letters.filter(row => row.state !== 'cancelled').flatMap(row => row.claimIds ?? [])) : [])
   const chosen = kinds.filter(kind => items[kind].selected)
