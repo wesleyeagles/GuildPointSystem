@@ -8,14 +8,47 @@ vi.mock('@/Domain/Equipment/hooks/useTeleportMail', async original => ({
   ...await original<object>(),
   useTeleportMail: () => ({ batches: { data: { batches: state.batches, simulation: state.simulation }, isPending: false, refetch: vi.fn() },
     start: { mutateAsync: state.start, isPending: false, error: state.error }, control: { mutate: state.control, isPending: false },
-    nearby: { mutateAsync: state.nearby, data: state.nearbyData, isPending: false } }),
+    nearby: { mutateAsync: state.nearby, data: state.nearbyData, isPending: false, reset: vi.fn() } }),
 }))
 const member = (id: number, nickname: string, level: number): MemberEquipment => ({ memberId: id, nickname, level, slots: [] })
 const members = [member(1, 'Alpha', 50), member(2, 'Beta', 50), member(3, 'Level49', 49), member(4, 'Level51', 51), member(5, 'meow', 50)]
 beforeEach(() => { state.start.mockReset().mockResolvedValue({}); state.control.mockClear(); state.nearby.mockReset(); state.nearbyData = undefined; state.error = null; state.batches = []; state.simulation = false })
-afterEach(() => { vi.unstubAllEnvs(); cleanup(); localStorage.removeItem('teleport-mail-sender') })
+afterEach(() => { vi.unstubAllEnvs(); cleanup(); localStorage.removeItem('teleport-mail-sender'); localStorage.removeItem('teleport-open-division') })
 function open() { render(<TeleportMail members={members} allowed />); fireEvent.click(screen.getByRole('button', { name: 'Enviar teleportes' })) }
 describe('Lote de teleportes', () => {
+  it('keeps the first round open and lets the admin close it without another send', async () => {
+    const id = 'a'.repeat(32)
+    state.start.mockResolvedValue({ id })
+    const view = render(<TeleportMail members={members} allowed />)
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar teleportes' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
+    expect(localStorage.getItem('teleport-open-division')).toBe(id)
+    state.batches = [{ id, sender: 'meow', state: 'completed', createdAt: 1, request: state.start.mock.calls[0][0], letters: [] }]
+    view.rerender(<TeleportMail members={members} allowed />)
+    expect(screen.getByRole('button', { name: 'Buscar novos próximos' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Conferir e iniciar envios' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar divisão' }))
+    expect(state.control).toHaveBeenCalledWith({ id, action: 'close-division' }, expect.anything())
+    expect(state.start).toHaveBeenCalledOnce()
+  })
+  it('restores a division and selects only 12 new players after finding 22', async () => {
+    const names = Array.from({ length: 22 }, (_, i) => 'Player' + i)
+    const id = 'b'.repeat(32)
+    localStorage.setItem('teleport-open-division', id)
+    state.batches = [{ id, sender: 'meow', state: 'completed', createdAt: 1,
+      request: { recipients: names.slice(0, 10), subject: 'boss', items: [{ kind: 'ether', quantity: 2 }] },
+      letters: names.slice(0, 10).map(recipient => ({ recipient, kind: 'ether', name: 'Ether', state: 'sent', tracking: recipient, quantity: 2 })) }]
+    state.nearbyData = { sender: 'meow', names }
+    state.nearby.mockResolvedValue(state.nearbyData)
+    render(<TeleportMail members={names.map((name, i) => member(i, name, 49))} allowed />)
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar teleportes' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Buscar novos próximos' })) })
+    expect(screen.getByText(/10 atendidos · 12 novos/)).toBeInTheDocument()
+    expect(screen.getByText('12/22 personagens')).toBeInTheDocument()
+    expect(screen.getByText(/12 cartas .*24 unidades/)).toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
+    expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ continuationOf: id, subject: 'boss', recipients: names.slice(10), items: [{ kind: 'ether', quantity: 2 }] }))
+  })
   it('counts and submits each nearby nickname once across duplicate registrations', async () => {
     const names = ['Sylla', ...Array.from({ length: 20 }, (_, i) => 'Player' + i)]
     const rows = [...names, 'sylla'].map((name, i) => member(i + 1, name, 50))

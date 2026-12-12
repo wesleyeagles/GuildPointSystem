@@ -21,25 +21,35 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
   members: Pick<MemberEquipment, 'memberId' | 'nickname' | 'level'>[]; allowed: boolean; close: () => void; reward?: EventReward
 }) {
   const [sender, setSender] = useState(() => localStorage.getItem(reward ? 'reward-mail-sender' : 'teleport-mail-sender') || (reward ? 'boi' : 'meow'))
-  const [subject, setSubject] = useState('')
+  const [draftSubject, setSubject] = useState('')
   const [selected, setSelected] = useState<number[]>(() => members.filter(m => (!!reward || m.level === 50) && m.nickname.toLocaleLowerCase() !== sender.toLocaleLowerCase()).map(m => m.memberId))
-  const [items, setItems] = useState<Record<TeleportKind, { selected: boolean; quantity: number }>>({
+  const [draftItems, setItems] = useState<Record<TeleportKind, { selected: boolean; quantity: number }>>({
     taraven: { selected: !reward, quantity: 10 }, ether: { selected: !reward, quantity: 10 }, cash499: { selected: !!reward, quantity: 10 },
   })
   const [submitted, setSubmitted] = useState(false)
   const [confirmedUncertain, setConfirmedUncertain] = useState(false)
-  const [audience, setAudience] = useState<'level50' | 'nearby'>('level50')
-  const [continuation, setContinuation] = useState('')
+  const divisionKey = 'teleport-open-division'
+  const [continuation, setContinuation] = useState(() => reward ? '' : localStorage.getItem(divisionKey) || '')
+  const [audience, setAudience] = useState<'level50' | 'nearby'>(continuation ? 'nearby' : 'level50')
   const busy = useRef(false)
   const { batches, start, control, nearby } = useTeleportMail(true)
   const kinds: TeleportKind[] = reward ? ['cash499'] : ['taraven', 'ether']
   const history = batches.data?.batches ?? []
   const source = history.find(batch => batch.id === continuation)
+  const subject = source ? source.request?.subject ?? '' : draftSubject
+  const items = { ...draftItems }
+  if (source?.request) {
+    for (const kind of kinds) {
+      const item = source.request.items.find(i => i.kind === kind)
+      items[kind] = { selected: !!item, quantity: item?.quantity ?? 1 }
+    }
+  }
   const family = source ? history.filter(batch => batch.id === continuation || batch.request?.continuationOf === continuation) : []
+  const participants = new Set(family.flatMap(batch => batch.request?.recipients ?? []).map(name => name.toLowerCase()))
   const nearbyNames = new Set(nearby.data?.sender.toLowerCase() === sender.trim().toLowerCase() ? nearby.data.names.map(name => name.toLowerCase()) : [])
   const seen = new Set<string>()
-  const eligible = members.filter(m => (!!reward || (source ? source.request?.recipients.some(name => name.toLowerCase() === m.nickname.toLowerCase()) && (audience !== 'nearby' || nearbyNames.has(m.nickname.toLowerCase())) :
-      audience === 'nearby' ? nearbyNames.has(m.nickname.toLowerCase()) : m.level === 50)) && m.nickname.toLocaleLowerCase() !== sender.trim().toLocaleLowerCase())
+  const eligible = members.filter(m => (!!reward || (audience === 'nearby' ? nearbyNames.has(m.nickname.toLowerCase()) :
+      source ? participants.has(m.nickname.toLowerCase()) : m.level === 50)) && m.nickname.toLocaleLowerCase() !== sender.trim().toLocaleLowerCase())
     .filter(member => {
       if (reward) return true
       const key = member.nickname.toLowerCase()
@@ -50,15 +60,35 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
     .sort((a, b) => a.nickname.localeCompare(b.nickname, 'pt-BR'))
   const usedClaims = new Set(reward ? batches.data?.batches.flatMap(batch => batch.letters.filter(row => row.state !== 'cancelled').flatMap(row => row.claimIds ?? [])) : [])
   const chosen = kinds.filter(kind => items[kind].selected)
-  const previous = (nickname: string, kind: TeleportKind) => family.flatMap(batch => batch.letters).filter(row =>
-    row.recipient.toLowerCase() === nickname.toLowerCase() && row.kind === kind && row.state !== 'cancelled')
-  const missing = (nickname: string) => chosen.filter(kind => !previous(nickname, kind).some(row => row.state === 'sent'))
+  const deliveries = new Map<string, Set<string>>()
+  for (const batch of family) for (const row of batch.letters) {
+    if (row.state === 'cancelled') continue
+    const key = row.recipient.toLowerCase() + ':' + row.kind
+    const statuses = deliveries.get(key) ?? new Set<string>()
+    statuses.add(row.state)
+    deliveries.set(key, statuses)
+  }
+  const previous = (nickname: string, kind: TeleportKind) => deliveries.get(nickname.toLowerCase() + ':' + kind)
+  const missing = (nickname: string) => chosen.filter(kind => !previous(nickname, kind)?.has('sent'))
+  const needsReview = (nickname: string) => chosen.some(kind => {
+    const statuses = previous(nickname, kind)
+    return statuses && (statuses.size > 1 || !statuses.has('sent'))
+  })
   const blocked = (nickname: string) => !!reward?.claims[nickname]?.some(id => usedClaims.has(id)) ||
-    (!!source && (!missing(nickname).length || chosen.some(kind => previous(nickname, kind).some(row => row.state !== 'sent'))))
+    (!!source && (!missing(nickname).length || needsReview(nickname)))
+  const counts = { done: 0, fresh: 0, partial: 0, review: 0 }
+  for (const member of eligible) {
+    const left = missing(member.nickname).length
+    if (needsReview(member.nickname)) counts.review++
+    else if (!left) counts.done++
+    else if (left === chosen.length) counts.fresh++
+    else counts.partial++
+  }
   const recipients = eligible.filter(m => selected.includes(m.memberId) && !blocked(m.nickname))
   const active = batches.data?.batches.find(batchActive)
   const uncertain = batches.data?.batches[0]?.state === 'uncertain'
-  const valid = sender.trim().length > 0 && sender.trim().length <= 16 && recipients.length > 0 && chosen.length > 0 &&
+  const valid = (!continuation || (!!source?.request && !source.divisionClosed)) && !nearby.isPending && !control.isPending &&
+    sender.trim().length > 0 && sender.trim().length <= 16 && recipients.length > 0 && chosen.length > 0 &&
     chosen.every(kind => Number.isInteger(items[kind].quantity) && items[kind].quantity >= 1 && items[kind].quantity <= 255)
   const simulationRequired = import.meta.env.VITE_MAIL_SIMULATION_ONLY === 'true'
   const simulation = batches.data?.simulation === true
@@ -75,35 +105,49 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
           items: chosen.map(kind => ({ kind, quantity: items[kind].quantity })),
           ...(source ? { continuationOf: source.id } : {}),
           ...(reward ? { reward: { ...reward, claims: Object.fromEntries(recipients.map(m => [m.nickname, reward.claims[m.nickname]])) } } : {}) })
-          .then(() => setSubmitted(true)).catch(() => setSubmitted(true)).finally(() => { busy.current = false })
+          .then(batch => {
+            if (reward || !batch.id) { setSubmitted(true); return }
+            const root = source?.id ?? batch.id
+            localStorage.setItem(divisionKey, root)
+            setContinuation(root)
+            setConfirmedUncertain(false)
+            setAudience('nearby')
+            setSelected([])
+            nearby.reset()
+          }).catch(() => setSubmitted(true)).finally(() => { busy.current = false })
       }}>
       <div className="teleport-mail">
         {simulation && <p role="status"><strong>MODO SIMULADO — nenhuma carta será enviada ao jogo. Estoque e confirmações são simulados.</strong></p>}
         {simulationRequired && !simulation && <p role="alert">Aguardando a ponte em modo simulado. Envios reais estão bloqueados nesta prévia.</p>}
         <fieldset disabled={locked} className="teleport-mail__setup">
-          <label>Remetente no jogo<input aria-label={reward ? "Remetente da recompensa" : "Remetente dos teleportes"} maxLength={16} value={sender} onChange={e => setSender(e.target.value)} /></label>
-          <label>Assunto (opcional)<input aria-label="Assunto da carta" maxLength={31} placeholder="1" value={subject} onChange={e => setSubject(e.target.value)} /></label>
+          <label>Remetente no jogo<input aria-label={reward ? "Remetente da recompensa" : "Remetente dos teleportes"} maxLength={16} value={sender} onChange={e => { setSender(e.target.value); if (audience === 'nearby') { nearby.reset(); setSelected([]) } }} /></label>
+          <label>Assunto (opcional)<input disabled={!!source} aria-label="Assunto da carta" maxLength={31} placeholder="1" value={subject} onChange={e => setSubject(e.target.value)} /></label>
           {!reward && <>
             <label>Entrega<select aria-label="Entrega de teleportes" value={continuation} onChange={e => {
-              const id = e.target.value; setContinuation(id)
-              const batch = history.find(row => row.id === id)
-              if (batch?.request) {
-                setAudience('level50')
-                setItems(old => { const next = { ...old, taraven: { ...old.taraven, selected: false }, ether: { ...old.ether, selected: false } }; for (const item of batch.request!.items) next[item.kind] = { selected: true, quantity: item.quantity }; return next })
-                setSubject(batch.request.subject ?? '')
-                setSelected(members.map(member => member.memberId))
-              } else { setSelected(members.filter(m => m.level === 50).map(m => m.memberId)); setAudience('level50') }
-            }}><option value="">Nova entrega</option>{history.filter(batch => batch.request && !batch.request.reward && !batch.request.continuationOf && ['completed', 'cancelled', 'uncertain'].includes(batch.state)).map(batch =>
+              const id = e.target.value
+              setContinuation(id)
+              setConfirmedUncertain(false)
+              if (id) localStorage.setItem(divisionKey, id)
+              else localStorage.removeItem(divisionKey)
+              setAudience('level50')
+              setSelected(members.filter(m => id || m.level === 50).map(m => m.memberId))
+            }}><option value="">Nova divisão</option>{history.filter(batch => batch.request && !batch.divisionClosed && !batch.request.reward && !batch.request.continuationOf && ['completed', 'cancelled', 'uncertain'].includes(batch.state)).map(batch =>
               <option key={batch.id} value={batch.id}>Continuar · {new Date(batch.createdAt * 1000).toLocaleString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })} · {batch.sender}</option>)}</select></label>
             <div className="teleport-mail__selection"><label>Destinatários<select aria-label="Selecionar destinatários" value={audience} onChange={e => {
               setAudience(e.target.value as typeof audience); setSelected(e.target.value === 'level50' ? members.filter(m => source || m.level === 50).map(m => m.memberId) : [])
             }}><option value="level50">{source ? 'Todos do lote' : 'Nível 50'}</option><option value="nearby">Próximos do remetente (radar)</option></select></label>
-              {audience === 'nearby' && <Button size="sm" disabled={nearby.isPending || !sender.trim()} onClick={() => {
+              {(source || audience === 'nearby') && <Button size="sm" disabled={nearby.isPending || !sender.trim()} onClick={() => {
+                setAudience('nearby')
+                setSelected([])
                 void nearby.mutateAsync(sender.trim()).then(result => setSelected(members.filter(m => result.names.some(name => name.toLowerCase() === m.nickname.toLowerCase())).map(m => m.memberId))).catch(() => {})
-              }}>Atualizar próximos</Button>}
+              }}>{source ? 'Buscar novos próximos' : 'Atualizar próximos'}</Button>}
             </div>
-            {source && <p>Continuação: somente os itens ainda não enviados desta entrega. Confirmações incertas ficam bloqueadas.</p>}
-            {!source && <p>Para evitar repetir uma entrega anterior, selecione “Continuar” no campo Entrega. “Nova entrega” inicia uma distribuição independente.</p>}
+            {source && !source.divisionClosed && <div className="teleport-mail__selection">
+              <strong>{counts.done} atendidos · {counts.fresh} novos · {counts.partial} parciais · {counts.review} a conferir</strong>
+              <Button size="sm" variant="ghost" disabled={control.isPending || nearby.isPending} onClick={() => control.mutate({ id: source.id, action: 'close-division' }, { onSuccess: () => { localStorage.removeItem(divisionKey); close() } })}>Encerrar divisão</Button>
+            </div>}
+            {continuation && (!source || source.divisionClosed) && !batches.isFetching && <p role="alert">Divisão indisponível. Selecione outra entrega ou abra uma nova divisão.</p>}
+            {!continuation && <p>Uma nova divisão permite entregar novamente. Selecione “Continuar” para descontar os envios anteriores.</p>}
             {audience === 'nearby' && <p>Somente membros cadastrados carregados no radar do remetente, independentemente do nível. Atualize para conferir quem está perto.</p>}
             {nearby.error && audience === 'nearby' && <p role="alert">{nearby.error.message}</p>}
           </>}
@@ -117,7 +161,7 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
             <Button type="button" size="sm" variant="ghost" onClick={() => setSelected([])}>Desmarcar todos</Button></div>
           <div className="teleport-mail__players" role="group" aria-label={reward ? "Destinatários do evento" : source ? "Destinatários da continuação" : audience === 'nearby' ? "Destinatários próximos" : "Destinatários nível 50"}>{eligible.map(member => <label key={member.memberId}>
             <input type="checkbox" checked={selected.includes(member.memberId) && !blocked(member.nickname)} disabled={blocked(member.nickname)} onChange={e => setSelected(old => e.target.checked ? [...old, member.memberId] : old.filter(id => id !== member.memberId))} />{member.nickname}{blocked(member.nickname) ? " · já registrado / conferir" : ""}
-            {source && <small>{chosen.map(kind => `${kind === 'ether' ? 'Ether' : 'Taraven'}: ${previous(member.nickname, kind).some(row => row.state === 'sent') ? 'já enviado' : previous(member.nickname, kind).length ? 'conferir no jogo' : 'pendente'}`).join(' · ')}</small>}
+            {source && <small>{chosen.map(kind => `${kind === 'ether' ? 'Ether' : 'Taraven'}: ${previous(member.nickname, kind)?.has('sent') ? 'já enviado' : previous(member.nickname, kind)?.size ? 'conferir no jogo' : 'pendente'}`).join(' · ')}</small>}
           </label>)}</div>
         </fieldset>
         <p>{recipients.reduce((sum, member) => sum + missing(member.nickname).length, 0)} cartas · {chosen.map(kind => `${names[kind]}: ${recipients.filter(member => missing(member.nickname).includes(kind)).length * items[kind].quantity} unidades`).join(' · ')}</p>
