@@ -35,7 +35,13 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
   const { batches, start, control, nearby } = useTeleportMail(true)
   const kinds: TeleportKind[] = reward ? ['cash499'] : ['taraven', 'ether']
   const history = batches.data?.batches ?? []
-  const source = history.find(batch => batch.id === continuation)
+  const root = history.find(batch => batch.id === continuation)
+  const family = root ? history.filter(batch => batch.id === continuation || batch.request?.continuationOf === continuation) : []
+  const radar = nearby.data?.sender.toLowerCase() === sender.trim().toLowerCase() ? nearby.data.names : []
+  // The division spans every round. A radar refresh can also introduce first-time recipients.
+  const participants = new Set(family.flatMap(batch => batch.request?.recipients ?? []))
+  if (audience === 'nearby') for (const name of radar) participants.add(name)
+  const source = root?.request ? { ...root, request: { ...root.request, recipients: [...participants] } } : root
   const subject = source ? source.request?.subject ?? '' : draftSubject
   const items = { ...draftItems }
   if (source?.request) {
@@ -44,12 +50,10 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
       items[kind] = { selected: !!item, quantity: item?.quantity ?? 1 }
     }
   }
-  const family = source ? history.filter(batch => batch.id === continuation || batch.request?.continuationOf === continuation) : []
-  const participants = new Set(family.flatMap(batch => batch.request?.recipients ?? []).map(name => name.toLowerCase()))
-  const nearbyNames = new Set(nearby.data?.sender.toLowerCase() === sender.trim().toLowerCase() ? nearby.data.names.map(name => name.toLowerCase()) : [])
+  const nearbyNames = new Set(radar.map(name => name.toLowerCase()))
   const seen = new Set<string>()
-  const eligible = members.filter(m => (!!reward || (audience === 'nearby' ? nearbyNames.has(m.nickname.toLowerCase()) :
-      source ? participants.has(m.nickname.toLowerCase()) : m.level === 50)) && m.nickname.toLocaleLowerCase() !== sender.trim().toLocaleLowerCase())
+  const eligible = members.filter(m => (!!reward || (source ? source.request?.recipients.some(name => name.toLowerCase() === m.nickname.toLowerCase()) && (audience !== 'nearby' || nearbyNames.has(m.nickname.toLowerCase())) :
+      audience === 'nearby' ? nearbyNames.has(m.nickname.toLowerCase()) : m.level === 50)) && m.nickname.toLocaleLowerCase() !== sender.trim().toLocaleLowerCase())
     .filter(member => {
       if (reward) return true
       const key = member.nickname.toLowerCase()
@@ -107,9 +111,9 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
           ...(reward ? { reward: { ...reward, claims: Object.fromEntries(recipients.map(m => [m.nickname, reward.claims[m.nickname]])) } } : {}) })
           .then(batch => {
             if (reward || !batch.id) { setSubmitted(true); return }
-            const root = source?.id ?? batch.id
-            localStorage.setItem(divisionKey, root)
-            setContinuation(root)
+            const divisionId = source?.id ?? batch.id
+            localStorage.setItem(divisionKey, divisionId)
+            setContinuation(divisionId)
             setConfirmedUncertain(false)
             setAudience('nearby')
             setSelected([])
