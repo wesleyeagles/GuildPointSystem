@@ -1,5 +1,13 @@
 import type { EffectDisplayType } from '@/Domain/types/models'
 
+export function formatEffectText(text: string): string {
+  return text.replace(/(^|[^\d.,])([+-]?\d+)([.,])(\d+)(\s*)%/g,
+    (_, prefix: string, whole: string, separator: string, fraction: string, space: string) => {
+      const trimmed = fraction.replace(/0+$/, '')
+      return `${prefix}${whole}${trimmed ? separator + trimmed : ''}${space}%`
+    })
+}
+
 /** RF stores time bonuses as millis-like units; launcher uses ÷2000 when |raw| ≥ 100. */
 function secDivisor(code: number | undefined, rawValue: number): number {
   if (code === 25 && Math.abs(rawValue) >= 100) return 2000

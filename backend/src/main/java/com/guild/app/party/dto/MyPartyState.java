@@ -9,6 +9,7 @@ public record MyPartyState(
         Long partyId,
         Integer partyNumber,
         PartyMap partyMap,
+        com.guild.app.common.enums.PartyKind partyKind,
         String partySpot,
         boolean leader,
         boolean canOrganizeParties,

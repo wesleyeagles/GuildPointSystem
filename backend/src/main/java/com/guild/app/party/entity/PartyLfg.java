@@ -1,5 +1,6 @@
 package com.guild.app.party.entity;
 
+import com.guild.app.common.enums.PartyKind;
 import com.guild.app.member.entity.Member;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -20,6 +21,10 @@ public class PartyLfg {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", insertable = false, updatable = false)
     private Member member;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private PartyKind kind = PartyKind.EXP;
 
     @Column(length = 200)
     private String note;

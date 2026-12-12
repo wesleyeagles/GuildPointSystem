@@ -4,6 +4,7 @@ import com.guild.app.auth.security.MemberPrincipal;
 import com.guild.app.common.enums.MemberStatus;
 import com.guild.app.common.enums.AuditLogType;
 import com.guild.app.log.service.AuditLogService;
+import com.guild.app.common.enums.PartyKind;
 import com.guild.app.common.enums.PartyMap;
 import com.guild.app.common.enums.Role;
 import com.guild.app.common.enums.PartyPendingKind;
@@ -133,6 +134,7 @@ public class PartyService {
         ensureNotInParty(member.getId());
 
         var party = new Party();
+        party.setKind(PartyKind.orDefault(request.kind()));
         applyMapAndSpot(party, request.map(), request.spot());
         party.setLeader(member);
         party = partyRepository.save(party);
@@ -161,6 +163,7 @@ public class PartyService {
         ensureNotInParty(leader.getId());
 
         var party = new Party();
+        party.setKind(PartyKind.orDefault(request.kind()));
         party.setMap(request.map());
         party.setLeader(leader);
         party = partyRepository.save(party);
@@ -182,6 +185,7 @@ public class PartyService {
         }
 
         var party = new Party();
+        party.setKind(PartyKind.orDefault(request.kind()));
         applyMapAndSpot(party, request.map(), request.spot());
         party.setLeader(null);
         partyRepository.save(party);
@@ -221,6 +225,9 @@ public class PartyService {
             }
             var fromParty = partyRepository.findByIdForUpdate(fromPartyId)
                     .orElseThrow(() -> new AppException("PT de origem não encontrada", HttpStatus.NOT_FOUND));
+            if (fromParty.getKind() != toParty.getKind()) {
+                throw new AppException("PTs de tipos diferentes (Exp × BD)", HttpStatus.BAD_REQUEST);
+            }
             if (fromParty.getMap() != toParty.getMap()) {
                 throw new AppException("PTs em mapas diferentes", HttpStatus.BAD_REQUEST);
             }
@@ -236,8 +243,11 @@ public class PartyService {
             if (partyMemberRepository.findByMemberId(target.getId()).isPresent()) {
                 throw new AppException("Membro já está em uma PT", HttpStatus.BAD_REQUEST);
             }
-            if (partyLfgRepository.findByMemberId(target.getId()).isEmpty()) {
-                throw new AppException("Membro não está na lista de espera", HttpStatus.BAD_REQUEST);
+            var waiting = partyLfgRepository.findByMemberId(target.getId())
+                    .orElseThrow(() -> new AppException("Membro não está na lista de espera", HttpStatus.BAD_REQUEST));
+            if (waiting.getKind() != toParty.getKind()) {
+                throw new AppException("Membro está na lista de espera de " + waiting.getKind().label()
+                        + "; esta PT é de " + toParty.getKind().label(), HttpStatus.BAD_REQUEST);
             }
         }
 
@@ -292,6 +302,7 @@ public class PartyService {
                 .orElseThrow(() -> new AppException("Líder inválido", HttpStatus.BAD_REQUEST));
 
         var party = new Party();
+        party.setKind(PartyKind.orDefault(request.kind()));
         party.setMap(request.map());
         party.setLeader(leader);
         party = partyRepository.save(party);
@@ -316,6 +327,7 @@ public class PartyService {
 
         Long dissolvedPartyId = party.getId();
         PartyMap dissolvedMap = party.getMap();
+        PartyKind dissolvedKind = party.getKind();
         var memberIds = partyMemberRepository.findByPartyIdOrderByJoinedAtAsc(partyId).stream()
                 .map(PartyMember::getMemberId)
                 .toList();
@@ -331,10 +343,10 @@ public class PartyService {
         partyRepository.delete(party);
 
         for (Long memberId : memberIds) {
-            upsertLfgForMember(memberId, null);
+            upsertLfgForMember(memberId, null, dissolvedKind);
             publishReturnedToLfgNotice(
                     memberId,
-                    "A PT foi dissolvida. Você entrou na lista de espera global.",
+                    "A PT foi dissolvida. Você entrou na lista de espera de " + dissolvedKind.label() + ".",
                     dissolvedPartyId,
                     dissolvedMap);
         }
@@ -356,7 +368,7 @@ public class PartyService {
         }
 
         removeMemberFromParty(party, member.getId(), false);
-        upsertLfgForMember(member.getId(), null);
+        upsertLfgForMember(member.getId(), null, party.getKind());
         publishBoard();
         return getBoard(actor);
     }
@@ -614,16 +626,22 @@ public class PartyService {
         }
 
         var existing = partyLfgRepository.findByMemberId(member.getId());
+        var kind = request.kind() != null ? request.kind()
+                : existing.map(PartyLfg::getKind).orElse(PartyKind.EXP);
 
         PartyLfg entry;
-        if (existing.isPresent()) {
+        if (existing.isPresent() && existing.get().getKind() == kind) {
             entry = existing.get();
         } else {
-            queueAccess.requireOpen();
-            entry = new PartyLfg();
+            // New entry, or switching lists: goes to the end of the other list.
+            requireQueueOpen(kind);
+            entry = existing.orElseGet(PartyLfg::new);
             entry.setMemberId(member.getId());
+            entry.setKind(kind);
             entry.setCreatedAt(Instant.now());
             entry.setQueueOrder(partyLfgRepository.nextQueueOrder());
+            entry.setLastUnansweredAt(null);
+            entry.setAfkSince(null);
         }
         entry.setNote(request.note() != null && !request.note().isBlank() ? request.note().trim() : null);
         partyLfgRepository.save(entry);
@@ -725,7 +743,7 @@ public class PartyService {
             var member=memberRepository.findById(current.getMemberId()).orElseThrow();
             Instant expiredAt=current.getAfkUntil();
             removeMemberFromParty(party,member.getId(),false);
-            upsertLfgForMember(member.getId(),null);
+            upsertLfgForMember(member.getId(),null,party.getKind());
             var entry=requireWaiting(member.getId());
             entry.setAfkSince(expiredAt);
             partyLfgRepository.save(entry);
@@ -787,7 +805,7 @@ public class PartyService {
 
     /** Admin: puts another approved member on the waiting list (the queue clock starts now). */
     @Transactional
-    public PartyBoardResponse addMemberToLfg(Long memberId, MemberPrincipal actor) {
+    public PartyBoardResponse addMemberToLfg(Long memberId, PartyKind kind, MemberPrincipal actor) {
         var organizer = requireApproved(actor);
         if (!canOrganizeParties(organizer)) {
             throw new AppException(
@@ -806,9 +824,11 @@ public class PartyService {
             throw new AppException("Membro já está na lista de espera", HttpStatus.BAD_REQUEST);
         }
 
-        queueAccess.requireOpen();
+        var listKind = PartyKind.orDefault(kind);
+        requireQueueOpen(listKind);
         var entry = new PartyLfg();
         entry.setMemberId(memberId);
+        entry.setKind(listKind);
         entry.setCreatedAt(Instant.now());
         entry.setQueueOrder(partyLfgRepository.nextQueueOrder());
         partyLfgRepository.save(entry);
@@ -916,22 +936,30 @@ public class PartyService {
     }
 
     private void afterMemberKicked(Party party, Long memberId) {
-        upsertLfgForMember(memberId, null);
+        upsertLfgForMember(memberId, null, party.getKind());
         publishReturnedToLfgNotice(
                 memberId,
-                "Você foi removido da PT e entrou na lista de espera global.",
+                "Você foi removido da PT e entrou na lista de espera de " + party.getKind().label() + ".",
                 party.getId(),
                 party.getMap());
     }
 
-    private void upsertLfgForMember(Long memberId, String note) {
+    /** The queue schedule (18h–06h, open/close button) only gates the Exp list; BD is always open. */
+    private void requireQueueOpen(PartyKind kind) {
+        if (kind == PartyKind.EXP) {
+            queueAccess.requireOpen();
+        }
+    }
+
+    private void upsertLfgForMember(Long memberId, String note, PartyKind kind) {
         var existing = partyLfgRepository.findByMemberId(memberId);
         PartyLfg entry;
-        if (existing.isPresent()) {
+        if (existing.isPresent() && existing.get().getKind() == kind) {
             entry = existing.get();
         } else {
-            entry = new PartyLfg();
+            entry = existing.orElseGet(PartyLfg::new);
             entry.setMemberId(memberId);
+            entry.setKind(kind);
             entry.setCreatedAt(Instant.now());
             entry.setQueueOrder(partyLfgRepository.nextQueueOrder());
         }
@@ -964,6 +992,7 @@ public class PartyService {
         Long partyId = null;
         Integer partyNumber = null;
         PartyMap partyMap = null;
+        PartyKind partyKind = null;
         String partySpot = null;
         boolean leader = false;
 
@@ -972,6 +1001,7 @@ public class PartyService {
             partyId = party.getId();
             partyNumber = displayNumbers.get(party.getId());
             partyMap = party.getMap();
+            partyKind = party.getKind();
             partySpot = party.getSpot();
             leader = party.getLeader() != null && party.getLeader().getId().equals(member.getId());
         }
@@ -1005,6 +1035,7 @@ public class PartyService {
                 partyId,
                 partyNumber,
                 partyMap,
+                partyKind,
                 partySpot,
                 leader,
                 canOrganizeParties(member),
@@ -1047,6 +1078,7 @@ public class PartyService {
                 .toList();
         return new PartySummary(
                 party.getId(),
+                party.getKind(),
                 number,
                 party.getMap(),
                 party.getSpot(),
@@ -1098,6 +1130,7 @@ public class PartyService {
                 .findFirstByMemberIdOrderByUpdatedAtDesc(m.getId()).orElse(null);
         return new PartyLfgEntry(
                 m.getId(),
+                lfg.getKind(),
                 m.getNickname(),
                 cls != null ? cls.getName() : null,
                 cls != null ? cls.getImageUrl() : null,
@@ -1140,10 +1173,11 @@ public class PartyService {
 
     private Map<Long, Integer> computeDisplayNumbers(List<Party> parties) {
         Map<Long, Integer> numbers = new HashMap<>();
-        Map<PartyMap, Integer> perMap = new EnumMap<>(PartyMap.class);
+        Map<String, Integer> perMap = new HashMap<>();
         for (Party party : parties) {
-            int next = perMap.getOrDefault(party.getMap(), 0) + 1;
-            perMap.put(party.getMap(), next);
+            var key = party.getKind() + ":" + party.getMap();
+            int next = perMap.getOrDefault(key, 0) + 1;
+            perMap.put(key, next);
             numbers.put(party.getId(), next);
         }
         return numbers;

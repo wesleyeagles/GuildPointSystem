@@ -7,6 +7,7 @@ import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
 import { ChatTranslatorSettings } from './ChatTranslatorSettings'
 import { MarketPriceSettings } from './MarketPriceSettings'
 import { MarketWatchSettings } from './MarketWatchSettings'
+import { AllyGuildSettings } from './AllyGuildSettings'
 import { EnemyRadarSettings } from './EnemyRadarSettings'
 import { MemeVideoSettings } from './MemeVideoSettings'
 import { ArrowSizeSettings } from './ArrowSizeSettings'
@@ -228,6 +229,7 @@ export function DllAdminPage() {
 
       <MarketWatchSettings />
 
+      <AllyGuildSettings />
       <EnemyRadarSettings />
 
       <MemeVideoSettings />

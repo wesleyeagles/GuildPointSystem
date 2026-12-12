@@ -8,6 +8,8 @@ export interface EnemyGuild {
   id: number
   name: string
   createdAt: string
+  /** Guild nossa: a DLL 1.64.0+ desenha a barra de HP em cima de quem é dela (não entra no radar). */
+  ally: boolean
 }
 
 /** Jogador de guild inimiga visto pela DLL de um membro nos últimos minutos. */
@@ -40,6 +42,15 @@ export function useAddEnemyGuild() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (name: string) => apiClient<EnemyRadarView>('/enemy-radar/guilds', { method: 'POST', body: { name } }),
+    onSuccess: (data) => queryClient.setQueryData(enemyRadarKeys.all, data),
+  })
+}
+
+export function useAddAllyGuild() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (name: string) =>
+      apiClient<EnemyRadarView>('/enemy-radar/guilds', { method: 'POST', body: { name, ally: true } }),
     onSuccess: (data) => queryClient.setQueryData(enemyRadarKeys.all, data),
   })
 }

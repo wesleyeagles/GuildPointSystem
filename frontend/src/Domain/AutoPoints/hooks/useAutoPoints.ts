@@ -6,6 +6,8 @@ export interface AutoPointRuleInput {
   label: string
   enabled: boolean
   weekdays: number[]
+  /** Dias do evento em Brasília em que os avisos podem sair; ausente = todos. */
+  shoutWeekdays?: number[]
   /** Minutos antes do início (RG, ou começo da presença) em que o "Sistema" manda o shout. */
   shoutsBefore: number[]
   shout: string | null

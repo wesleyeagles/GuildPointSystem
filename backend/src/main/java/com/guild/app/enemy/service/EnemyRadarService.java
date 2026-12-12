@@ -68,14 +68,18 @@ public class EnemyRadarService {
     private record Sighting(String nick, String guild, Spot spot, Instant at, long reporterId, String reporter,
                             long serial, Spot from) {}
 
-    public record EnemyGuild(long id, String name, Instant createdAt) {}
+    /** ally = guild nossa (barra de HP em cima, DLL fx=7); senão, inimiga do radar. */
+    public record EnemyGuild(long id, String name, Instant createdAt, boolean ally) {}
     /** Para o site: onde = mapa/região de quem viu (último envio de local da DLL dele). */
     public record SightingView(String nick, String guild, String map, String region, String seenBy, long ageSeconds) {}
     public record View(boolean canConfigure, List<EnemyGuild> guilds, List<SightingView> sightings) {}
-    public record NewGuild(String name) {}
+    public record NewGuild(String name, boolean ally) {
+        public NewGuild(String name) { this(name, false); }
+    }
 
     private final Map<String, Sighting> sightings = new ConcurrentHashMap<>();
     private volatile List<String> names;
+    private volatile List<String> allies;
     /** Seta automática: serial do inimigo que está com ela (0 = nenhum) e os que morreram há pouco. */
     private long autoSerial;
     private final Map<Long, Instant> dead = new HashMap<>();
@@ -87,8 +91,20 @@ public class EnemyRadarService {
         var current = names;
         if (current != null) return current;
         synchronized (this) {
-            if (names == null) names = List.copyOf(jdbc.queryForList("SELECT name FROM enemy_guild ORDER BY name", String.class));
+            if (names == null)
+                names = List.copyOf(jdbc.queryForList("SELECT name FROM enemy_guild WHERE NOT ally ORDER BY name", String.class));
             return names;
+        }
+    }
+
+    /** Nomes das guilds aliadas (cache; recarrega quando o site muda a lista). */
+    public List<String> allyNames() {
+        var current = allies;
+        if (current != null) return current;
+        synchronized (this) {
+            if (allies == null)
+                allies = List.copyOf(jdbc.queryForList("SELECT name FROM enemy_guild WHERE ally ORDER BY name", String.class));
+            return allies;
         }
     }
 
@@ -148,10 +164,12 @@ public class EnemyRadarService {
 
     /**
      * Linhas para a DLL (fx=6): "W<TAB>guild" por guild da lista e "X<TAB>nick<TAB>guild<TAB>mapa,x,z<TAB>idade"
-     * por inimigo visto nos últimos {@link #GAME_FRESH}.
+     * por inimigo visto nos últimos {@link #GAME_FRESH}. Com withAllies (fx=7), antes vem "A<TAB>guild" por guild
+     * aliada (a DLL desenha a barra de HP de quem é dessas guilds); a DLL com fx=6 recusaria a linha "A".
      */
-    public String gameLines() {
+    public String gameLines(boolean withAllies) {
         var out = new StringBuilder();
+        if (withAllies) for (String name : allyNames()) out.append("A\t").append(name).append('\n');
         var watched = guildNames();
         for (String name : watched) out.append("W\t").append(name).append('\n');
         if (watched.isEmpty()) return out.toString();
@@ -186,7 +204,7 @@ public class EnemyRadarService {
 
     private Member configurer(MemberPrincipal actor) {
         Member m = member(actor);
-        if (!m.getRole().isAtLeast(Role.ADMINISTRADOR)) throw new AppException("Só Admin ou Líder mexe nas guilds inimigas.", HttpStatus.FORBIDDEN);
+        if (!m.getRole().isAtLeast(Role.ADMINISTRADOR)) throw new AppException("Só Admin ou Líder mexe na lista de guilds.", HttpStatus.FORBIDDEN);
         return m;
     }
 
@@ -198,8 +216,8 @@ public class EnemyRadarService {
     }
 
     private View view(boolean canConfigure) {
-        var guilds = jdbc.query("SELECT id, name, created_at FROM enemy_guild ORDER BY lower(name), name",
-            (r, n) -> new EnemyGuild(r.getLong(1), r.getString(2), r.getTimestamp(3).toInstant()));
+        var guilds = jdbc.query("SELECT id, name, created_at, ally FROM enemy_guild ORDER BY ally, lower(name), name",
+            (r, n) -> new EnemyGuild(r.getLong(1), r.getString(2), r.getTimestamp(3).toInstant(), r.getBoolean(4)));
         return new View(canConfigure, guilds, sightingViews());
     }
 
@@ -225,13 +243,17 @@ public class EnemyRadarService {
         String name = body == null || body.name() == null ? "" : body.name().strip();
         if (!NAME.matcher(name).matches())
             throw new AppException("Nome da guild: até 16 letras, números ou símbolos, sem espaço.", HttpStatus.BAD_REQUEST);
-        Integer total = jdbc.queryForObject("SELECT count(*) FROM enemy_guild", Integer.class);
-        if (total != null && total >= MAX_GUILDS) throw new AppException("Lista de guilds inimigas cheia.", HttpStatus.BAD_REQUEST);
-        boolean exists = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM enemy_guild WHERE name=?)", Boolean.class, name));
-        if (exists) throw new AppException("Essa guild já está na lista.", HttpStatus.CONFLICT);
-        jdbc.update("INSERT INTO enemy_guild(name, created_by) VALUES(?, ?)", name, admin.getId());
+        boolean ally = body.ally();
+        Integer total = jdbc.queryForObject("SELECT count(*) FROM enemy_guild WHERE ally=?", Integer.class, ally);
+        if (total != null && total >= MAX_GUILDS)
+            throw new AppException(ally ? "Lista de guilds aliadas cheia." : "Lista de guilds inimigas cheia.", HttpStatus.BAD_REQUEST);
+        Boolean existing = jdbc.query("SELECT ally FROM enemy_guild WHERE name=?", (r, n) -> r.getBoolean(1), name).stream().findFirst().orElse(null);
+        if (existing != null)
+            throw new AppException(existing ? "Essa guild já está na lista de aliadas." : "Essa guild já está no radar de inimigas.", HttpStatus.CONFLICT);
+        jdbc.update("INSERT INTO enemy_guild(name, created_by, ally) VALUES(?, ?, ?)", name, admin.getId(), ally);
         names = null;
-        audit.log(AuditLogType.ENEMY_GUILD_UPDATED, admin, null, Map.of("guild", name));
+        allies = null;
+        audit.log(AuditLogType.ENEMY_GUILD_UPDATED, admin, null, Map.of("guild", name, "ally", ally));
         return view(true);
     }
 
@@ -242,6 +264,7 @@ public class EnemyRadarService {
             .orElseThrow(() -> new AppException("Guild não encontrada.", HttpStatus.NOT_FOUND));
         jdbc.update("DELETE FROM enemy_guild WHERE id=?", id);
         names = null;
+        allies = null;
         sightings.values().removeIf(s -> s.guild().equals(name));
         audit.log(AuditLogType.ENEMY_GUILD_UPDATED, admin, null, Map.of("guild", name, "removed", true));
         return view(true);

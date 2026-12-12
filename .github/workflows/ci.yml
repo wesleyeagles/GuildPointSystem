@@ -32,6 +32,9 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: Test catalog generator
+        run: python3 backend/scripts/test_edf_auction_catalog.py
+
       - name: Build and test backend
         working-directory: backend
         run: mvn -B verify

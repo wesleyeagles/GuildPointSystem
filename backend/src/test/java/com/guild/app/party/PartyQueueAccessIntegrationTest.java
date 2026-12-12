@@ -76,7 +76,7 @@ class PartyQueueAccessIntegrationTest {
         mvc.perform(put("/api/parties/lfg/lock").with(authentication(auth(admin))).contentType("application/json").content("{\"locked\":false}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.queueAccess.manual").value(true));
         parties.upsertLfg(new UpsertLfgRequest(null),principal(player));
-        parties.addMemberToLfg(other,principal(admin));
+        parties.addMemberToLfg(other,null,principal(admin));
         assertNotNull(parties.getBoard(principal(player)).my().lfg());
         assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE actor_id=? AND type='PARTY_QUEUE_UPDATED' AND payload->>'action'='QUEUE_OPENED'",Integer.class,admin));
     }

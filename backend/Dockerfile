@@ -24,6 +24,10 @@ RUN apk add --no-cache curl su-exec \
 
 COPY --from=build /app/target/*.jar app.jar
 
+# Mapa 3D (/api/private/gr-map): snapshot dentro da imagem; o backend so entrega a meow e Assassino (gr_map_viewer).
+COPY gr-map /app/gr-map
+ENV GR_MAP_ROOT=/app/gr-map
+
 EXPOSE 8080
 
 # O Coolify espera o start-period inteiro antes da 1ª checagem: curto, com checagens frequentes.

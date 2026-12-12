@@ -6,6 +6,7 @@ import com.guild.app.auth.security.MemberPrincipal;
 import com.guild.app.common.enums.MemberStatus;
 import com.guild.app.common.enums.Role;
 import com.guild.app.raid.service.RaidAccessService;
+import com.guild.app.grmap.GrMapService;
 import org.springframework.beans.factory.ObjectProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.Message;
@@ -36,6 +37,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     // Buscado na hora do uso: a configuração do WebSocket cria este interceptor antes do publicador, e o
     // serviço de acesso depende (via log de auditoria) do publicador. Injetado direto, fecharia um ciclo.
     private final ObjectProvider<RaidAccessService> raidAccess;
+    private final ObjectProvider<GrMapService> privateMap;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -72,6 +74,12 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private void checkResourceSubscription(StompHeaderAccessor accessor) {
         var destination = accessor.getDestination();
         if (destination == null || !destination.startsWith("/topic/resources/")) return;
+        if (destination.equals("/topic/resources/55")) {
+            var principal=accessor.getUser() instanceof UsernamePasswordAuthenticationToken auth
+                && auth.getPrincipal() instanceof MemberPrincipal p?p:null;
+            if(principal==null || !privateMap.getObject().allowed(principal.getId())) throw new IllegalStateException("Não autorizado.");
+            return;
+        }
         var member = accessor.getUser() instanceof UsernamePasswordAuthenticationToken auth
                 && auth.getPrincipal() instanceof MemberPrincipal principal ? principal : null;
         if (member == null || member.getStatus() != MemberStatus.APROVADO || !member.isProfileComplete()

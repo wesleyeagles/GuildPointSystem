@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "map": 55,
+  "private": true,
+  "requiresAuthorization": true,
+  "snapshotAt": 1795908074371,
+  "latestObservation": 1795908007000,
+  "clusters": 828,
+  "routes": 8,
+  "geometrySha256": "ebb7912b1c2636292a458dac00660aad2699d5424e013b8ed4570069e82f6dde",
+  "files": {
+    "index.html": "fbebcfc793809506bc1c2005e1b425ecf0a80a1234bcb5119994def0d1485605",
+    "three.min.js": "170c6789f43217c96b3170f4b42fafe135de7f7cd48497a4218f9757ee1d49fa",
+    "geometry.js": "ebb7912b1c2636292a458dac00660aad2699d5424e013b8ed4570069e82f6dde",
+    "routes-ui.js": "4d83152ee89e7b86c5f589866878ffe7d7f83a7af202a624e76133ea208dad32",
+    "interior.js": "d7a26336e2019cb2fd797f9822895e3d13252472595d9bce09d49713b8d6f281",
+    "structures.js": "e2a7bd9a0e396cb8ab46e2a624f9b35a67c71cb5c709cb740d1a56371059a150",
+    "structure-controls.js": "23ef21b99f9ec9a7d20e1b26a04a4213cbf4630df25106e002bc7f798f7ddc35",
+    "data.js": "882858443a5a9d78485e881c49dc8c334304bfc26dd154e0294bed214dff7540",
+    "navigation.js": "82dbe9bbccc2bafb536130567d34fef3a31a641c5208a9f7a758136ec27c9378"
+  }
+}

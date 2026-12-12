@@ -62,12 +62,31 @@
   }
 }
 
+.party-page__tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: theme.$spacing-sm;
+  margin-bottom: calc(#{theme.$spacing-sm} - #{theme.$spacing-lg});
+}
+
+.party-page__tabs {
+  padding-left: 0;
+}
+
+.party-page__tab-count {
+  margin-left: 8px;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
 .party-page__lfg-toolbar {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: theme.$spacing-sm;
-  margin-bottom: calc(#{theme.$spacing-sm} - #{theme.$spacing-lg});
+  margin-left: auto;
 }
 
 .party-page__grid {

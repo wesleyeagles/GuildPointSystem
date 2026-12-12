@@ -30,6 +30,7 @@ public class AuditLogService {
         entry.setTarget(target);
         entry.setPayload(payload);
         var saved = auditLogRepository.save(entry);
+        if (type == AuditLogType.RESOURCE_ACCESS_UPDATED && "GR".equals(payload.get("scope"))) return saved;
         if (type == AuditLogType.EQUIPMENT_CATALOG_IMPORTED) webSocketPublisher.publishEquipmentCatalogChanged();
         else if (type.isEquipmentPrivate()) webSocketPublisher.publishEquipmentChanged();
         else webSocketPublisher.publishLog(toResponse(saved));

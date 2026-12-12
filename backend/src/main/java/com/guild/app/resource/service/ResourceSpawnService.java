@@ -6,6 +6,8 @@ import com.guild.app.common.enums.MemberStatus;
 import com.guild.app.common.enums.Role;
 import com.guild.app.common.exception.AppException;
 import com.guild.app.log.service.AuditLogService;
+import com.guild.app.grmap.GrMapService;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.guild.app.member.entity.Member;
 import com.guild.app.member.repository.MemberRepository;
 import com.guild.app.websocket.WebSocketPublisher;
@@ -55,6 +57,7 @@ public class ResourceSpawnService {
     private final MemberRepository members;
     private final AuditLogService audit;
     private final WebSocketPublisher websocket;
+    private final GrMapService privateMap;
     Clock clock = Clock.systemUTC();
 
     public record View(int areaW, int areaH, int offX, int offY, int minX, int maxZ, double scaleX, double scaleY) {}
@@ -80,6 +83,14 @@ public class ResourceSpawnService {
     }
     /** O site (página de recursos) é só de Administrador+; a lista vale para os pontos no jogo. */
     private boolean viewer(Member m) { return configurer(m); }
+    private boolean viewer(int map,Member member) {
+        return map==GrCatalog.MAP?privateMap.allowed(member.getId()):viewer(member);
+    }
+    private boolean authenticatedGr(Member member) {
+        var auth=SecurityContextHolder.getContext().getAuthentication();
+        return auth!=null && auth.isAuthenticated() && auth.getPrincipal() instanceof MemberPrincipal principal
+            && member.getId().equals(principal.getId()) && privateMap.allowed(member.getId());
+    }
 
     /** Membro aprovado que usa este personagem (todos enviam). */
     @Transactional(readOnly = true)
@@ -120,7 +131,7 @@ public class ResourceSpawnService {
             else if (f.length == 9 && f[0].equals("V")) saveView(map, f, now);
         }
         if (changed) websocket.publishResourcesChanged(map);
-        if (!(map == GrCatalog.MAP ? grListed(member.getId()) : listed(member.getId()))) return NO_DOTS;
+        if (!(map == GrCatalog.MAP ? authenticatedGr(member) && grListed(member.getId()) : listed(member.getId()))) return NO_DOTS;
         String result = dots(map, Math.max(0, since));
         return "A\t1\n" + result + (map == GrCatalog.MAP ? grIdentities(result) : deaths(map, now));
     }
@@ -177,7 +188,7 @@ public class ResourceSpawnService {
     /** Current state of changed records; clients upsert by id and save the cursor only after saving the page. */
     @Transactional(readOnly = true)
     public HistoryPage history(int map, long after, int limit, MemberPrincipal actor) {
-        if (!viewer(member(actor))) throw new AppException("Acesso negado", HttpStatus.FORBIDDEN);
+        if (!viewer(map,member(actor))) throw new AppException("Acesso negado", HttpStatus.FORBIDDEN);
         if (!MAPS.containsKey(map) || after < 0 || limit < 1 || limit > 1000)
             throw new AppException("Mapa, cursor ou limite inválido", HttpStatus.BAD_REQUEST);
         List<HistoryEntry> rows = jdbc.query("""
@@ -224,9 +235,11 @@ public class ResourceSpawnService {
     @Transactional
     public Overview updateGrAccess(List<Long> memberIds, MemberPrincipal actor) {
         Member admin = configurerOrThrow(actor);
+        if (!privateMap.allowed(admin.getId())) throw new AppException("Acesso negado",HttpStatus.FORBIDDEN);
         var ids = new LinkedHashSet<>(memberIds == null ? List.<Long>of() : memberIds);
         if (ids.size() > 500 || ids.contains(null)) throw new AppException("Lista inválida", HttpStatus.BAD_REQUEST);
         for (Long id : ids) if (!members.existsById(id)) throw new AppException("Membro não encontrado", HttpStatus.NOT_FOUND);
+        for (Long id : ids) if (!privateMap.allowed(id)) throw new AppException("Acesso privado não concedido a este membro",HttpStatus.FORBIDDEN);
         jdbc.update("DELETE FROM gr_tracker");
         for (Long id : ids) jdbc.update("INSERT INTO gr_tracker(member_id,added_by) VALUES(?,?)", id, admin.getId());
         audit.log(AuditLogType.RESOURCE_ACCESS_UPDATED, admin, admin, Map.of("scope","GR","trackers",grTrackers().stream().map(Tracker::nickname).toList()));
@@ -291,9 +304,13 @@ public class ResourceSpawnService {
     @Transactional(readOnly = true)
     public Overview overview(MemberPrincipal actor) {
         Member member = member(actor);
-        if (!viewer(member)) return new Overview(false, false, List.of(), List.of(), List.of(), List.of());
+        boolean gr=privateMap.allowed(member.getId());
+        if (!viewer(member) && !gr) return new Overview(false, false, List.of(), List.of(), List.of(), List.of());
         boolean configure = configurer(member);
-        return new Overview(true, configure, maps(), mobs(), configure ? trackers() : List.of(), configure ? grTrackers() : List.of());
+        return new Overview(true, configure,
+            maps().stream().filter(m -> m.code()==GrCatalog.MAP?gr:configure).toList(),
+            mobs().stream().filter(m -> m.map()==GrCatalog.MAP?gr:configure).toList(),
+            configure ? trackers() : List.of(), configure && gr ? grTrackers() : List.of());
     }
 
     private List<MapView> maps() {
@@ -321,7 +338,7 @@ public class ResourceSpawnService {
     /** Todos os pontos do mapa (menos os de mobs ignorados), do mais antigo ao mais novo. */
     @Transactional(readOnly = true)
     public List<SpawnView> spawns(int map, MemberPrincipal actor) {
-        if (!viewer(member(actor))) throw new AppException("Acesso negado", HttpStatus.FORBIDDEN);
+        if (!viewer(map,member(actor))) throw new AppException("Acesso negado", HttpStatus.FORBIDDEN);
         if (!MAPS.containsKey(map)) throw new AppException("Mapa sem recursos.", HttpStatus.BAD_REQUEST);
         return jdbc.query("""
             SELECT s.id,s.mob_name,m.tier,s.x,s.z,s.found_at,s.died_at,f.nickname FROM resource_spawn s
@@ -349,7 +366,7 @@ public class ResourceSpawnService {
     /** Estatística de respawn de um mapa nos últimos {@code days} dias (graus 1..3; desconhecidos e ignorados ficam de fora). */
     @Transactional(readOnly = true)
     public Stats stats(int map, int days, MemberPrincipal actor) {
-        if (!viewer(member(actor))) throw new AppException("Acesso negado", HttpStatus.FORBIDDEN);
+        if (!viewer(map,member(actor))) throw new AppException("Acesso negado", HttpStatus.FORBIDDEN);
         if (!MAPS.containsKey(map)) throw new AppException("Mapa sem recursos.", HttpStatus.BAD_REQUEST);
         int span = Math.max(1, Math.min(days, 90));
         Timestamp since = Timestamp.from(clock.instant().minus(Duration.ofDays(span)));

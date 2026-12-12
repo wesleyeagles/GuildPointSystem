@@ -44,5 +44,9 @@ done
 cd "$ROOT/backend"
 chmod +x mvnw 2>/dev/null || true
 
+# Segredo JWT é obrigatório (sem default no application.yml).
+# Em desenvolvimento local usamos um valor fixo e NUNCA usado em produção.
+export JWT_SECRET="${JWT_SECRET:-dev-only-secret-do-not-use-in-production-0123456789abcdef}"
+
 echo ">> Iniciando backend (porta 8080)..."
 exec ./mvnw spring-boot:run

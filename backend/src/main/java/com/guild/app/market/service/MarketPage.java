@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  *   .itemBlock .itemName / onclick itemDetailsHandler(this, id) / .upgradeLevel ("+3") / .itemAmount ("5 pcs.") / a.similarItem (?like=código) / .buy ("15 CS").
  * Anúncio que não dá para ler inteiro é ignorado.
  */
-public record MarketPage(boolean loggedIn, List<Listing> listings) {
+public record MarketPage(boolean loggedIn, List<Listing> listings, String server, boolean market) {
 
     /** Um anúncio: preço total em CS pela quantidade inteira; id = número do anúncio no market (0 se não veio). */
     public record Listing(String code, String name, int upgrade, int quantity, long price, long id) {
@@ -31,12 +31,16 @@ public record MarketPage(boolean loggedIn, List<Listing> listings) {
         Document doc = Jsoup.parse(html == null ? "" : html);
         Element root = doc.selectFirst("html");
         boolean loggedIn = root != null && "true".equals(root.attr("data-logged-in"));
+        Element selected = doc.selectFirst("select[name=srv] option[selected]");
+        String server = selected == null ? "" : selected.attr("value");
+        boolean market = doc.selectFirst("select#sort[name=sort]") != null;
         List<Listing> listings = new ArrayList<>();
         for (Element info : doc.select("div.itemInfo")) {
             Listing l = listing(info);
-            if (l != null) listings.add(l);
+            if (l == null) throw new IllegalArgumentException("Unrecognized market listing");
+            listings.add(l);
         }
-        return new MarketPage(loggedIn, listings);
+        return new MarketPage(loggedIn, listings, server, market);
     }
 
     private static Listing listing(Element info) {

@@ -29,6 +29,7 @@ const EMPTY: AutoPointRuleInput = {
   label: '',
   enabled: true,
   weekdays: ALL_DAYS,
+  shoutWeekdays: ALL_DAYS,
   shoutsBefore: [12, 7, 2],
   shout: '',
   shoutEn: '',
@@ -178,7 +179,7 @@ interface RuleFormProps {
 }
 
 function RuleForm({ initial, isNew, saving, error, onSave, onCancel }: RuleFormProps) {
-  const [form, setForm] = useState<AutoPointRuleInput>({ ...initial, shout: initial.shout ?? '', shoutEn: initial.shoutEn ?? '' })
+  const [form, setForm] = useState<AutoPointRuleInput>({ ...initial, shoutWeekdays: initial.shoutWeekdays ?? ALL_DAYS, shout: initial.shout ?? '', shoutEn: initial.shoutEn ?? '' })
   const [shoutsText, setShoutsText] = useState(initial.shoutsBefore.join(', '))
   const { data: maps = [] } = useAutoPointMaps()
   const { data: objectives = [] } = useObjectives()
@@ -280,6 +281,21 @@ function RuleForm({ initial, isNew, saving, error, onSave, onCancel }: RuleFormP
 
       <fieldset className="auto-points__fieldset">
         <legend>Shouts no jogo</legend>
+        <fieldset className="auto-points__fieldset">
+          <legend>Dias do aviso (Brasília)</legend>
+          <div className="auto-points__chips">
+            {DAYS.map((day) => (
+              <label key={day.value} className="auto-points__check">
+                <input type="checkbox" checked={(form.shoutWeekdays ?? ALL_DAYS).includes(day.value)}
+                  onChange={(e) => set('shoutWeekdays', e.target.checked
+                    ? [...(form.shoutWeekdays ?? ALL_DAYS), day.value].sort()
+                    : (form.shoutWeekdays ?? ALL_DAYS).filter((d) => d !== day.value))} />
+                {day.label}
+              </label>
+            ))}
+          </div>
+          <p className="auto-points__muted">Só controla os avisos. Pontos e presença seguem os dias da regra acima. Considere o dia do evento, mesmo se o aviso sair antes da meia-noite. Nenhum dia marcado = sem avisos.</p>
+        </fieldset>
         <div className="auto-points__row">
           <label>
             Minutos antes{start ? ` de ${start}` : ''}

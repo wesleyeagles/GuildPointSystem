@@ -103,6 +103,37 @@ class LootTest {
         assertEquals(3, count());
     }
 
+    @Test void parsesBoxContentFromTheDll() {
+        assertEquals(Optional.of(new Loot("EliDabliu", Kind.BOX, "Red Cartella Emblem(st.1.4)*", 10,
+                "BD 50-65(55) Reward Box(st 1.4)")),
+            LootService.parse("EliDabliu opened BD 50-65(55) Reward Box(st 1.4) and got 10 Red Cartella Emblem(st.1.4)*"));
+        assertEquals(Optional.of(new Loot("Eli", Kind.BOX, "Shard", 4,
+                "2x BD 50-65(55) Reward Box(st 1.4) + Big Citadel Reward Box (Cora)(st.1.4)")),
+            LootService.parse("Eli opened 2x BD 50-65(55) Reward Box(st 1.4) + Big Citadel Reward Box (Cora)(st.1.4) and got 4 Shard"));
+        assertTrue(LootService.parse("Eli opened Box and got 0 Shard").isEmpty());
+        assertTrue(LootService.parse("Eli opened Box and got Shard").isEmpty());
+    }
+
+    @Test void boxContentOnlyFromTheOwnerAndShowsTheBox() {
+        jdbc.update("DELETE FROM member_loot");
+        String box = "BD 50-65(55) Reward Box(st 1.4)";
+        // Outro membro não manda o conteúdo da caixa de A.
+        assertEquals(0, service.ingest(b, a + " opened " + box + " and got 10 Gold"));
+        assertEquals(2, service.ingest(a, a + " opened " + box + " and got 10 Gold\n" + a + " opened " + box + " and got 1 Emblem"));
+        assertEquals(box, jdbc.queryForObject("SELECT source FROM member_loot WHERE member_id=? AND item='Gold'", String.class, aId));
+        String adminNick = nick("Adm");
+        jdbc.update("INSERT INTO member(nickname,role,status,profile_complete) VALUES(?,'ADMINISTRADOR','APROVADO',true)", adminNick);
+        long admin = jdbc.queryForObject("SELECT id FROM member WHERE nickname=?", Long.class, adminNick);
+        MemberPrincipal p = new MemberPrincipal(members.findById(admin).orElseThrow());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities()));
+        Page page = service.query(a, null, "box", 7, 0, 10);
+        assertEquals(2, page.total());
+        assertEquals(box, page.items().get(0).source());
+        assertEquals("BD 50-55", page.items().get(0).dungeon());
+        // Caixa não conta como BD terminada.
+        assertTrue(service.dungeons(1).isEmpty());
+    }
+
     @AfterEach void logout() { SecurityContextHolder.clearContext(); }
 
     @Test void pagesNewestFirst() {
@@ -123,6 +154,73 @@ class LootTest {
         assertEquals(1, last.items().size());
         assertEquals("Item 1", last.items().get(0).item());
         assertEquals(0, service.query(a, "nada", null, 7, 0, 3).total());
+    }
+
+    @Test void dungeonFromRewardName() {
+        assertEquals("Mid Citadel", LootService.dungeon("Mid Citadel Reward Box (Cora)(st.1.x)"));
+        assertEquals("BD 50-55", LootService.dungeon("BD 50-65(55) Reward Box(st 1.x)"));
+        assertEquals("BD 50-55", LootService.dungeon("BD 52-65(55)+ Reward Box(st 2.2)"));
+        assertEquals("Big Citadel", LootService.dungeon("Hora DarkHall Double Reward Box (Big Citadel) [Lv50"));
+        assertEquals("Big Citadel", LootService.dungeon("HDH Reward Box 1 Phase"));
+        assertEquals("Small Citadel", LootService.dungeon("Dark Hall BD (Small Citadel) Reward Box [Cora"));
+        assertEquals("Hell Forge", LootService.dungeon("Hell Forge Reward Box 1 Phase"));
+        assertEquals("Elf Hall", LootService.dungeon("Elf Hall Reward Box"));
+        assertEquals("BD 36-45", LootService.dungeon("BD 36-45 Reward Box (Cora)"));
+        assertNull(LootService.dungeon("Talic Reward Box [Common]"));
+    }
+
+    @Test void dungeonsPerBrasiliaDay() {
+        jdbc.update("DELETE FROM member_loot");
+        // 02:30 UTC de 17/11 ainda é 16/11 em Brasília.
+        at(Instant.parse("2026-11-17T02:30:00Z"));
+        service.ingest(b, "Compensation item for " + a + " - BD 50-65(55) Reward Box(st 1.2)*");
+        at(NOW);
+        service.ingest(b, "Compensation item for " + a + " - Mid Citadel Reward Box (Cora)(st.1.x)*");
+        at(NOW.plusSeconds(3600));
+        service.ingest(b, "Compensation item for " + a + " - Mid Citadel Reward Box (Cora)(st.1.x)*\n"
+            + "Compensation item for " + a + " - Talic Reward Box [Common]*\n"
+            + a + " has acquired Not A Reward.");
+        String adminNick = nick("Adm");
+        jdbc.update("INSERT INTO member(nickname,role,status,profile_complete) VALUES(?,'ADMINISTRADOR','APROVADO',true)", adminNick);
+        long admin = jdbc.queryForObject("SELECT id FROM member WHERE nickname=?", Long.class, adminNick);
+        MemberPrincipal p = new MemberPrincipal(members.findById(admin).orElseThrow());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities()));
+
+        var today = service.dungeons(1);
+        assertEquals(2, today.size());
+        assertEquals("Mid Citadel", today.get(0).dungeon());
+        assertEquals(2, today.get(0).runs());  // uma hora entre as duas: duas vezes
+        assertEquals(2, today.get(0).rewards());
+        assertEquals(java.time.LocalDate.parse("2026-11-17"), today.get(0).day());
+        assertEquals("Outra", today.get(1).dungeon());
+
+        var twoDays = service.dungeons(2);
+        assertEquals(3, twoDays.size());
+        assertEquals("BD 50-55", twoDays.get(2).dungeon());
+        assertEquals(java.time.LocalDate.parse("2026-11-16"), twoDays.get(2).day());
+    }
+
+    @Test void boxesOfOneRunCountOnce() {
+        jdbc.update("DELETE FROM member_loot");
+        String box = "Compensation item for " + a + " - BD 50-65(55) Reward Box(st 1.x)*";
+        // Fim da BD Epic: caixa da BD, das 2 quests e do Epic, em poucos minutos.
+        service.ingest(b, box);
+        at(NOW.plusSeconds(60));
+        service.ingest(b, box + "\n" + box);
+        at(NOW.plusSeconds(5 * 60));
+        service.ingest(b, box);
+        // Outra vez na mesma BD, 40 min depois.
+        at(NOW.plusSeconds(45 * 60));
+        service.ingest(b, box);
+        String adminNick = nick("Adm");
+        jdbc.update("INSERT INTO member(nickname,role,status,profile_complete) VALUES(?,'ADMINISTRADOR','APROVADO',true)", adminNick);
+        long admin = jdbc.queryForObject("SELECT id FROM member WHERE nickname=?", Long.class, adminNick);
+        MemberPrincipal p = new MemberPrincipal(members.findById(admin).orElseThrow());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities()));
+        var rows = service.dungeons(1);
+        assertEquals(1, rows.size());
+        assertEquals(2, rows.get(0).runs());
+        assertEquals(5, rows.get(0).rewards());
     }
 
     @Test void rejectsUnknownReporter() {

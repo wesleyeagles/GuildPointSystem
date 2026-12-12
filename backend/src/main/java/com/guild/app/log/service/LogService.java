@@ -191,6 +191,9 @@ public class LogService {
         String objective = filter.objective() == null || filter.objective().isBlank() ? null : filter.objective().trim();
         return (root, query, cb) -> {
             var where = new ArrayList<Predicate>();
+            var resourceScope = cb.function("jsonb_extract_path_text", String.class, root.get("payload"), cb.literal("scope"));
+            where.add(cb.or(cb.notEqual(root.get("type"), AuditLogType.RESOURCE_ACCESS_UPDATED),
+                    cb.isNull(resourceScope), cb.notEqual(resourceScope, "GR")));
             if (!admin) where.add(cb.not(root.get("type").in(ADMIN_ONLY)));
             // Equipamento sincronizado pelo jogo continua gravado, mas nunca aparece na aba Logs.
             var action = cb.function("jsonb_extract_path_text", String.class, root.get("payload"), cb.literal("action"));

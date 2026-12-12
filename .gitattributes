@@ -5,3 +5,6 @@
 /app/rf-ui-portatil/payload/* -text -whitespace
 /app/rf-ui-portatil/licencas/* -text -whitespace
 /downloads/*.zip binary
+
+# Mapa 3D (GrMapService confere o SHA-256 de cada arquivo): bytes exatos.
+/backend/gr-map/** -text -whitespace

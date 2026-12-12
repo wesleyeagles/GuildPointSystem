@@ -263,6 +263,14 @@
       font-family: theme.$font-mono;
       font-size: theme.$font-size-base;
       color: theme.$color-primary;
+
+      &.profile-claims__points--debit { color: theme.$color-danger; }
+    }
+
+    em.profile-claims__items {
+      font-style: normal;
+      font-size: theme.$font-size-base;
+      color: theme.$color-text;
     }
 
     small {

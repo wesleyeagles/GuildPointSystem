@@ -136,6 +136,7 @@ public class PbAutoService {
     }
 
     private void shouts(LocalDate day, AutoPointRule run, Instant now) {
+        if (!run.shoutsOn(day)) return;
         String shout = Objects.toString(run.shout(), "").strip();
         if (shout.isEmpty()) return;
         String en = Objects.toString(run.shoutEn(), "").strip();

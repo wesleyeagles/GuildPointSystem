@@ -13,6 +13,7 @@ import {
 import { useDiscordBySiteMember, type DiscordMember } from '@/Domain/Discord/hooks/useDiscordMembers'
 import { formatAuctionItems, isAuctionFinished } from '@/Domain/types/models'
 import { relicIdFromGameCode, relicUpgradeTexts } from '@/Domain/Equipment/utils/relicEffects'
+import { formatEffectText } from '@/Domain/Catalog/utils/catalogUtils'
 import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
 import { ConfirmDialog } from '@/Shared/ui/components/ConfirmDialog/ConfirmDialog'
 import { useAuthContext } from '@/Features/Auth/contexts/AuthContext'
@@ -302,7 +303,7 @@ function AuctionRelicEffects({ auction }: { auction: Auction }) {
     return id === null ? item.effects ?? [] : relicUpgradeTexts(id)[0] ?? []
   })
   if (texts.length === 0) return null
-  return <span className="auction-list__effects">{texts.join(' · ')}</span>
+  return <span className="auction-list__effects">{texts.map(formatEffectText).join(' · ')}</span>
 }
 
 const lotOf = (auction: Auction) => `#${String(auction.id).padStart(3, '0')}`

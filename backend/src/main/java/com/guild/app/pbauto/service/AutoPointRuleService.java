@@ -28,7 +28,7 @@ public class AutoPointRuleService {
                               String shout, String shoutEn,
                               boolean rgEnabled, String rgAt, String rgMap, List<String> rgRegions, Long rgPoints,
                               boolean presenceEnabled, String presenceFrom, String presenceTo, String presenceMap,
-                              List<String> presenceRegions, String objectiveName) {}
+                              List<String> presenceRegions, String objectiveName, List<Integer> shoutWeekdays) {}
 
     /** Uma rodada recente: quantos receberam o RG e o objetivo. */
     public record RunSummary(LocalDate date, int rg, int objective) {}
@@ -40,7 +40,7 @@ public class AutoPointRuleService {
                                List<String> presenceRegions, String objectiveName,
                                /** O objetivo da presença não existe na aba Objetivos: ninguém recebe. */
                                boolean objectiveMissing,
-                               List<RunSummary> lastRuns) {}
+                               List<RunSummary> lastRuns, List<Integer> shoutWeekdays) {}
 
     /** Um mapa com as regiões já vistas pela DLL (para escolher no formulário). */
     public record MapOption(String map, List<String> regions) {}
@@ -80,7 +80,7 @@ public class AutoPointRuleService {
     @Transactional
     public RuleResponse create(RuleRequest request) {
         SecurityUtils.requireRole(Role.ADMINISTRADOR);
-        long id = repository.insert(parse(0, "", request));
+        long id = repository.insert(parse(0, "", request, 127));
         return saved(id, "CREATED");
     }
 
@@ -88,7 +88,7 @@ public class AutoPointRuleService {
     public RuleResponse update(long id, RuleRequest request) {
         SecurityUtils.requireRole(Role.ADMINISTRADOR);
         var current = repository.findById(id).orElseThrow(this::notFound);
-        repository.update(id, parse(id, current.code(), request));
+        repository.update(id, parse(id, current.code(), request, current.shoutWeekdays()));
         return saved(id, "UPDATED");
     }
 
@@ -115,7 +115,7 @@ public class AutoPointRuleService {
     private static AppException bad(String message) { return new AppException(message, HttpStatus.BAD_REQUEST); }
 
     /** Valida o formulário e monta a regra. */
-    AutoPointRule parse(long id, String code, RuleRequest r) {
+    AutoPointRule parse(long id, String code, RuleRequest r, int defaultShoutWeekdays) {
         String label = text(r.label());
         if (label.isEmpty() || label.length() > 80) throw bad("Dê um nome à regra (até 80 letras).");
         int weekdays = 0;
@@ -124,6 +124,14 @@ public class AutoPointRuleService {
             weekdays |= 1 << (d - 1);
         }
         if (weekdays == 0) throw bad("Escolha pelo menos um dia da semana.");
+        int shoutWeekdays = defaultShoutWeekdays;
+        if (r.shoutWeekdays() != null) {
+            shoutWeekdays = 0;
+            for (Integer d : r.shoutWeekdays()) {
+                if (d == null || d < 1 || d > 7) throw bad("Dia da semana do shout inválido.");
+                shoutWeekdays |= 1 << (d - 1);
+            }
+        }
         var shouts = new TreeSet<Integer>(Comparator.reverseOrder());
         for (Integer m : Optional.ofNullable(r.shoutsBefore()).orElse(List.of())) {
             if (m == null || m < 1 || m > MAX_SHOUT_MINUTES) throw bad("Shout: minutos antes entre 1 e " + MAX_SHOUT_MINUTES + ".");
@@ -150,7 +158,7 @@ public class AutoPointRuleService {
         }
         if (rg == null && presence == null) throw bad("Ligue o RG, a presença ou os dois.");
         var rule = new AutoPointRule(id, code, label, r.enabled(), weekdays, List.copyOf(shouts),
-                shout.isEmpty() ? null : shout, shoutEn.isEmpty() ? null : shoutEn, rg, presence);
+                shout.isEmpty() ? null : shout, shoutEn.isEmpty() ? null : shoutEn, rg, presence, shoutWeekdays);
         if (presence != null) {
             LocalDate any = LocalDate.of(2026, 1, 5);
             var hours = java.time.Duration.between(rule.presenceFrom(any), rule.presenceTo(any)).toMinutes();
@@ -161,7 +169,9 @@ public class AutoPointRuleService {
 
     private RuleResponse toResponse(AutoPointRule r, List<RunSummary> lastRuns) {
         var days = new ArrayList<Integer>();
+        var shoutDays = new ArrayList<Integer>();
         for (int d = 1; d <= 7; d++) if ((r.weekdays() & (1 << (d - 1))) != 0) days.add(d);
+        for (int d = 1; d <= 7; d++) if ((r.shoutWeekdays() & (1 << (d - 1))) != 0) shoutDays.add(d);
         var rg = r.rg();
         var p = r.presence();
         boolean missing = p != null && engine.objective(p.objective()).isEmpty();
@@ -169,7 +179,7 @@ public class AutoPointRuleService {
                 rg != null, rg != null ? hhmm(rg.at()) : null, rg != null ? rg.map() : null,
                 rg != null ? rg.regions() : List.of(), rg != null ? rg.points() : 0,
                 p != null, p != null ? hhmm(p.from()) : null, p != null ? hhmm(p.to()) : null, p != null ? p.map() : null,
-                p != null ? p.regions() : List.of(), p != null ? p.objective() : null, missing, lastRuns);
+                p != null ? p.regions() : List.of(), p != null ? p.objective() : null, missing, lastRuns, shoutDays);
     }
 
     private static String hhmm(LocalTime t) { return String.format("%02d:%02d", t.getHour(), t.getMinute()); }
