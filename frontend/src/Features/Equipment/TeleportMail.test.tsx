@@ -31,6 +31,19 @@ describe('Lote de teleportes', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
     expect(state.start.mock.calls[0][0].recipients).toEqual(names.sort((a, b) => a.localeCompare(b, 'pt-BR')))
   })
+  it('selects registered nearby players at any level and excludes the sender', async () => {
+    state.nearbyData = { sender: 'meow', names: ['meow', 'Level49', 'Alpha', 'NotRegistered'] }
+    state.nearby.mockResolvedValue(state.nearbyData)
+    open()
+    fireEvent.change(screen.getByLabelText('Selecionar destinatários'), { target: { value: 'nearby' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Atualizar próximos' })) })
+    const targets = within(screen.getByRole('group', { name: 'Destinatários próximos' }))
+    expect(targets.getByLabelText('Level49')).toBeChecked()
+    expect(targets.queryByText('Beta')).not.toBeInTheDocument()
+    expect(targets.queryByText('meow')).not.toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
+    expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ recipients: ['Alpha', 'Level49'] }))
+  })
   it('keeps the first round open and lets the admin close it without another send', async () => {
     const id = 'a'.repeat(32)
     state.start.mockResolvedValue({ id })
@@ -63,19 +76,6 @@ describe('Lote de teleportes', () => {
     expect(screen.getByText(/12 cartas .*24 unidades/)).toBeInTheDocument()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
     expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ continuationOf: id, subject: 'boss', recipients: names.slice(10), items: [{ kind: 'ether', quantity: 2 }] }))
-  })
-  it('selects registered nearby players at any level and excludes the sender', async () => {
-    state.nearbyData = { sender: 'meow', names: ['meow', 'Level49', 'Alpha', 'NotRegistered'] }
-    state.nearby.mockResolvedValue(state.nearbyData)
-    open()
-    fireEvent.change(screen.getByLabelText('Selecionar destinatários'), { target: { value: 'nearby' } })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Atualizar próximos' })) })
-    const targets = within(screen.getByRole('group', { name: 'Destinatários próximos' }))
-    expect(targets.getByLabelText('Level49')).toBeChecked()
-    expect(targets.queryByText('Beta')).not.toBeInTheDocument()
-    expect(targets.queryByText('meow')).not.toBeInTheDocument()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
-    expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ recipients: ['Alpha', 'Level49'] }))
   })
   it('continues a selected delivery, locks its quantities and skips fully delivered players', async () => {
     const row = (recipient: string, kind: string, status: string) => ({ recipient, kind, state: status, tracking: recipient + kind, name: kind, itemCode: kind === 'ether' ? 'iqcsa60' : 'iqcsa62', quantity: 10 })

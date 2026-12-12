@@ -37,10 +37,9 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
   const history = batches.data?.batches ?? []
   const root = history.find(batch => batch.id === continuation)
   const family = root ? history.filter(batch => batch.id === continuation || batch.request?.continuationOf === continuation) : []
-  const radar = nearby.data?.sender.toLowerCase() === sender.trim().toLowerCase() ? nearby.data.names : []
   // The division spans every round. A radar refresh can also introduce first-time recipients.
   const participants = new Set(family.flatMap(batch => batch.request?.recipients ?? []))
-  if (audience === 'nearby') for (const name of radar) participants.add(name)
+  if (audience === 'nearby') for (const name of nearby.data?.names ?? []) participants.add(name)
   const source = root?.request ? { ...root, request: { ...root.request, recipients: [...participants] } } : root
   const subject = source ? source.request?.subject ?? '' : draftSubject
   const items = { ...draftItems }
@@ -50,7 +49,7 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
       items[kind] = { selected: !!item, quantity: item?.quantity ?? 1 }
     }
   }
-  const nearbyNames = new Set(radar.map(name => name.toLowerCase()))
+  const nearbyNames = new Set(nearby.data?.sender.toLowerCase() === sender.trim().toLowerCase() ? nearby.data.names.map(name => name.toLowerCase()) : [])
   const seen = new Set<string>()
   const eligible = members.filter(m => (!!reward || (source ? source.request?.recipients.some(name => name.toLowerCase() === m.nickname.toLowerCase()) && (audience !== 'nearby' || nearbyNames.has(m.nickname.toLowerCase())) :
       audience === 'nearby' ? nearbyNames.has(m.nickname.toLowerCase()) : m.level === 50)) && m.nickname.toLocaleLowerCase() !== sender.trim().toLocaleLowerCase())
