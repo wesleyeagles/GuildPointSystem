@@ -87,12 +87,16 @@ describe('Lote de teleportes', () => {
     const targets = within(screen.getByRole('group', { name: 'Destinatários da continuação' }))
     expect(targets.getByLabelText(/Beta/)).toBeDisabled()
     expect(screen.getByLabelText('Quantidade de Ether Scroll (Cora)')).toBeDisabled()
+    expect(screen.getByLabelText('Quantidade de Ether Scroll (Cora)')).toHaveValue(10)
     expect(screen.getByText(/1 cartas/)).toBeInTheDocument()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
     expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ continuationOf: '1'.repeat(32), recipients: ['Alpha'] }))
   })
   it('preselects exactly level 50, excludes the sender and permits editing both quantities', async () => {
     open()
+    expect(screen.getByLabelText('Quantidade de Taraven Teleport Scroll')).toHaveValue(2)
+    expect(screen.getByLabelText('Quantidade de Ether Scroll (Cora)')).toHaveValue(2)
+    expect(screen.getByText(/4 cartas .*Taraven Teleport Scroll: 4 unidades .*Ether Scroll \(Cora\): 4 unidades/)).toBeInTheDocument()
     const targets = within(screen.getByRole('group', { name: 'Destinatários nível 50' }))
     expect(targets.getByLabelText('Alpha')).toBeChecked()
     expect(targets.getByLabelText('Beta')).toBeChecked()
@@ -145,6 +149,32 @@ describe('Lote de teleportes', () => {
 })
 
 describe('Recompensa do evento', () => {
+  it('shows the focus pause and separates sent, queued and uncertain claims without resending', () => {
+    state.batches = [{ id: 'batch', state: 'paused', pauseReason: 'focus', sender: 'boi', createdAt: 1,
+      request: { reward: { name: 'PB Major' } },
+      letters: ['sent', 'queued', 'uncertain'].map((state, i) => ({
+        recipient: 'Old' + i, claimIds: [11 + i], state, tracking: String(i), quantity: 2, name: 'CC', itemCode: 'ipcss04',
+      })) }]
+    render(<TeleportMailDialog allowed close={() => {}} members={members.slice(0, 3)}
+      reward={{ name: 'PB Major', claims: { Alpha: [11], Beta: [12], Level49: [13] } }} />)
+    const panel = screen.getByRole('status')
+    expect(panel).toHaveTextContent('1/3 envios confirmados · 1 na fila')
+    expect(panel).toHaveTextContent('Pausado por perda de foco. Coloque a janela de boi em primeiro plano.')
+    expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
+    const targets = within(screen.getByRole('group', { name: 'Destinatários do evento' }))
+    expect(targets.getByLabelText(/Alpha.*Envio confirmado/)).toBeDisabled()
+    expect(targets.getByLabelText(/Beta.*Aguardando envio/)).toBeDisabled()
+    expect(targets.getByLabelText(/Level49.*Confirmação incerta/)).toBeDisabled()
+    expect(state.start).not.toHaveBeenCalled()
+    expect(state.control).not.toHaveBeenCalled()
+  })
+  it('keeps manual pause distinct from loss of focus', () => {
+    state.batches = [{ id: 'batch', state: 'paused', control: 'pause', pauseReason: 'focus', sender: 'boi', createdAt: 1, letters: [] }]
+    open()
+    expect(screen.getByRole('status')).toHaveTextContent('Pausa manual')
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(state.control).toHaveBeenCalledWith({ id: 'batch', action: 'resume' })
+  })
   it('includes any level, sends only ipcss04 kind and snapshots selected claims', async () => {
     render(<TeleportMailDialog allowed close={() => {}} members={members} reward={{ name: 'PBs Major', claims: { Alpha: [11], Beta: [12], Level49: [13], Level51: [14], meow: [15] } }} />)
     const targets=within(screen.getByRole('group',{name:'Destinatários do evento'}))

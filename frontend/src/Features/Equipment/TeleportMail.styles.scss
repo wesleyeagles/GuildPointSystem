@@ -11,6 +11,18 @@
   }
   &__items:has(> div:only-child) { grid-template-columns: 1fr; }
   &__selection { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  &__progress {
+    position: sticky; top: 0; z-index: 1; display: grid; gap: 6px; padding: 10px;
+    background: #0c1721; border-left: 3px solid theme.$color-primary;
+    &[data-paused='true'] { background: #211b11; border-color: #ffc35b; color: #ffda95; }
+  }
+  &__status {
+    font-size: 0.88em; font-weight: 600; color: #81d6fa;
+    &[data-state='sent'] { color: #59e6aa; }
+    &[data-state='queued'], &[data-state='reserved'] { color: #ffc35b; }
+    &[data-state='uncertain'], &[data-state='partial'] { color: #ff8585; }
+    &[data-state='cancelled'] { color: #a6b3c0; }
+  }
   &__players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 180px; overflow-y: auto; gap: 6px; }
   details { padding: 10px; border: 1px solid theme.$color-border; } summary { cursor: pointer; } ul { padding-left: 18px; }
   @media (max-width: 520px) { &__items, &__players { grid-template-columns: 1fr; } }
