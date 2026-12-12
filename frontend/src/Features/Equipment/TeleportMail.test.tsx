@@ -16,6 +16,21 @@ beforeEach(() => { state.start.mockReset().mockResolvedValue({}); state.control.
 afterEach(() => { vi.unstubAllEnvs(); cleanup(); localStorage.removeItem('teleport-mail-sender') })
 function open() { render(<TeleportMail members={members} allowed />); fireEvent.click(screen.getByRole('button', { name: 'Enviar teleportes' })) }
 describe('Lote de teleportes', () => {
+  it('counts and submits each nearby nickname once across duplicate registrations', async () => {
+    const names = ['Sylla', ...Array.from({ length: 20 }, (_, i) => 'Player' + i)]
+    const rows = [...names, 'sylla'].map((name, i) => member(i + 1, name, 50))
+    state.nearbyData = { sender: 'meow', names }
+    state.nearby.mockResolvedValue(state.nearbyData)
+    render(<TeleportMail members={rows} allowed />)
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar teleportes' }))
+    fireEvent.change(screen.getByLabelText('Selecionar destinatários'), { target: { value: 'nearby' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Atualizar próximos' })) })
+    for (const input of screen.getAllByRole('spinbutton')) fireEvent.change(input, { target: { value: '2' } })
+    expect(screen.getByText('21/21 personagens')).toBeInTheDocument()
+    expect(screen.getByText(/42 cartas .*Taraven Teleport Scroll: 42 unidades .*Ether Scroll \(Cora\): 42 unidades/)).toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
+    expect(state.start.mock.calls[0][0].recipients).toEqual(names.sort((a, b) => a.localeCompare(b, 'pt-BR')))
+  })
   it('selects registered nearby players at any level and excludes the sender', async () => {
     state.nearbyData = { sender: 'meow', names: ['meow', 'Level49', 'Alpha', 'NotRegistered'] }
     state.nearby.mockResolvedValue(state.nearbyData)
