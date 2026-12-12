@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { MemberEquipment } from '@/Domain/Equipment/types'
-import { batchActive, useTeleportMail, type TeleportKind, type EventReward } from '@/Domain/Equipment/hooks/useTeleportMail'
+import { batchActive, useTeleportMail, type TeleportKind, type EventReward, type TeleportBatch } from '@/Domain/Equipment/hooks/useTeleportMail'
 import { ConfirmDialog } from '@/Shared/ui/components/ConfirmDialog/ConfirmDialog'
 import { Button } from '@/Shared/ui/components/Button/Button'
 import { SCHEDULE_TIME_ZONE } from '@/Shared/utils/scheduleTimeZone'
@@ -10,6 +10,27 @@ const names: Record<TeleportKind, string> = { taraven: 'Taraven Teleport Scroll'
 const states: Record<string, string> = { planned: 'Conferido', queued: 'Aguardando', preparing: 'Preparando carta',
   'opening-confirmation': 'Conferindo envio', confirming: 'Aguardando o jogo', sent: 'Enviado', cancelled: 'Cancelado',
   completed: 'Concluído', uncertain: 'Parado: conferir no jogo', paused: 'Pausado', running: 'Em andamento' }
+
+const letterStates: Record<string, string> = {
+  ...states, sent: 'Envio confirmado', queued: 'Aguardando envio', uncertain: 'Confirmação incerta',
+  cancelled: 'Cancelado', reserved: 'Reservado', partial: 'Parcial · conferir',
+}
+
+function deliveryState(values: (string | undefined)[]) {
+  const present = values.filter((v): v is string => !!v)
+  if (!present.length) return ''
+  if (present.includes('uncertain')) return 'uncertain'
+  if (present.length !== values.length || new Set(present).size > 1) return 'partial'
+  return present[0]
+}
+
+function LetterStatus({ state }: { state: string }) {
+  return state ? <span className="teleport-mail__status" data-state={state}>{letterStates[state] ?? 'Conferir no jogo'}</span> : null
+}
+
+function lostFocus(batch: TeleportBatch) {
+  return batch.state === 'paused' && batch.pauseReason === 'focus' && !batch.control
+}
 
 export function TeleportMail({ members, allowed }: { members: MemberEquipment[]; allowed: boolean }) {
   const [open, setOpen] = useState(false)
@@ -24,7 +45,7 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
   const [draftSubject, setSubject] = useState('')
   const [selected, setSelected] = useState<number[]>(() => members.filter(m => (!!reward || m.level === 50) && m.nickname.toLocaleLowerCase() !== sender.toLocaleLowerCase()).map(m => m.memberId))
   const [draftItems, setItems] = useState<Record<TeleportKind, { selected: boolean; quantity: number }>>({
-    taraven: { selected: !reward, quantity: 10 }, ether: { selected: !reward, quantity: 10 }, cash499: { selected: !!reward, quantity: 10 },
+    taraven: { selected: !reward, quantity: 2 }, ether: { selected: !reward, quantity: 2 }, cash499: { selected: !!reward, quantity: 10 },
   })
   const [submitted, setSubmitted] = useState(false)
   const [confirmedUncertain, setConfirmedUncertain] = useState(false)
@@ -61,7 +82,14 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
       return true
     })
     .sort((a, b) => a.nickname.localeCompare(b.nickname, 'pt-BR'))
-  const usedClaims = new Set(reward ? batches.data?.batches.flatMap(batch => batch.letters.filter(row => row.state !== 'cancelled').flatMap(row => row.claimIds ?? [])) : [])
+  const claimStates = new Map<number, string>()
+  if (reward) for (const batch of history) for (const row of batch.letters) {
+    if (row.state === 'cancelled') continue
+    for (const id of row.claimIds ?? []) {
+      claimStates.set(id, claimStates.has(id) ? 'uncertain' : batch.state === 'planned' ? 'reserved' : row.state)
+    }
+  }
+  const rewardState = (name: string) => deliveryState((reward?.claims[name] ?? []).map(id => claimStates.get(id)))
   const chosen = kinds.filter(kind => items[kind].selected)
   const deliveries = new Map<string, Set<string>>()
   for (const batch of family) for (const row of batch.letters) {
@@ -77,7 +105,7 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
     const statuses = previous(nickname, kind)
     return statuses && (statuses.size > 1 || !statuses.has('sent'))
   })
-  const blocked = (nickname: string) => !!reward?.claims[nickname]?.some(id => usedClaims.has(id)) ||
+  const blocked = (nickname: string) => !!rewardState(nickname) ||
     (!!source && (!missing(nickname).length || needsReview(nickname)))
   const counts = { done: 0, fresh: 0, partial: 0, review: 0 }
   for (const member of eligible) {
@@ -120,6 +148,15 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
           }).catch(() => setSubmitted(true)).finally(() => { busy.current = false })
       }}>
       <div className="teleport-mail">
+        {active && <div className="teleport-mail__progress" data-paused={active.state === 'paused'} role="status">
+          <strong>{active.request?.reward?.name ?? 'Teleportes'} · {active.sender} · {active.letters.filter(l => l.state === 'sent').length}/{active.letters.length} envios confirmados · {active.letters.filter(l => l.state === 'queued').length} na fila</strong>
+          {lostFocus(active) ? <p><strong>Pausado por perda de foco.</strong> Coloque a janela de {active.sender} em primeiro plano. O envio continuará automaticamente.</p>
+            : <p>{active.control === 'cancel' ? 'Cancelamento solicitado' : active.state === 'paused' ? 'Pausa manual · use Continuar para retomar.' : states[active.state]}</p>}
+          <div className="teleport-mail__selection">
+            {active.control !== 'cancel' && <Button size="sm" disabled={control.isPending} onClick={() => control.mutate({ id: active.id, action: active.state === 'paused' && !lostFocus(active) ? 'resume' : 'pause' })}>{lostFocus(active) ? 'Manter pausado' : active.state === 'paused' ? 'Continuar' : active.control === 'pause' ? 'Pausa solicitada' : 'Pausar após esta carta'}</Button>}
+            <Button size="sm" variant="danger" disabled={control.isPending || active.control === 'cancel'} onClick={() => control.mutate({ id: active.id, action: 'cancel' })}>Cancelar restantes</Button>
+          </div>
+        </div>}
         {simulation && <p role="status"><strong>MODO SIMULADO — nenhuma carta será enviada ao jogo. Estoque e confirmações são simulados.</strong></p>}
         {simulationRequired && !simulation && <p role="alert">Aguardando a ponte em modo simulado. Envios reais estão bloqueados nesta prévia.</p>}
         <fieldset disabled={locked} className="teleport-mail__setup">
@@ -163,8 +200,12 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
             <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(eligible.map(m => m.memberId))}>Marcar todos</Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setSelected([])}>Desmarcar todos</Button></div>
           <div className="teleport-mail__players" role="group" aria-label={reward ? "Destinatários do evento" : source ? "Destinatários da continuação" : audience === 'nearby' ? "Destinatários próximos" : "Destinatários nível 50"}>{eligible.map(member => <label key={member.memberId}>
-            <input type="checkbox" checked={selected.includes(member.memberId) && !blocked(member.nickname)} disabled={blocked(member.nickname)} onChange={e => setSelected(old => e.target.checked ? [...old, member.memberId] : old.filter(id => id !== member.memberId))} />{member.nickname}{blocked(member.nickname) ? " · já registrado / conferir" : ""}
-            {source && <small>{chosen.map(kind => `${kind === 'ether' ? 'Ether' : 'Taraven'}: ${previous(member.nickname, kind)?.has('sent') ? 'já enviado' : previous(member.nickname, kind)?.size ? 'conferir no jogo' : 'pendente'}`).join(' · ')}</small>}
+            <input type="checkbox" checked={selected.includes(member.memberId) && !blocked(member.nickname)} disabled={blocked(member.nickname)} onChange={e => setSelected(old => e.target.checked ? [...old, member.memberId] : old.filter(id => id !== member.memberId))} />{member.nickname}
+            {reward && <LetterStatus state={rewardState(member.nickname)} />}
+            {source && <small>{chosen.map(kind => {
+              const status = deliveryState([...(previous(member.nickname, kind) ?? [])])
+              return <span key={kind}>{kind === 'ether' ? 'Ether' : 'Taraven'} {status ? <LetterStatus state={status} /> : 'pendente'} </span>
+            })}</small>}
           </label>)}</div>
         </fieldset>
         <p>{recipients.reduce((sum, member) => sum + missing(member.nickname).length, 0)} cartas · {chosen.map(kind => `${names[kind]}: ${recipients.filter(member => missing(member.nickname).includes(kind)).length * items[kind].quantity} unidades`).join(' · ')}</p>
@@ -173,16 +214,11 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
         {uncertain && !locked && <label><input type="checkbox" checked={confirmedUncertain} onChange={e => setConfirmedUncertain(e.target.checked)} />Conferi o último envio no jogo e revisei os destinatários deste novo lote.</label>}
         {(batches.error || start.error || control.error) && <p role="alert">{(batches.error || start.error || control.error)?.message}</p>}
         <Button size="sm" variant="ghost" onClick={() => void batches.refetch()}>Atualizar andamento</Button>
-        {active && <div className="teleport-mail__selection">
-          <strong>{states[active.state]}{active.control === 'pause' ? ' · pausa solicitada' : active.control === 'cancel' ? ' · cancelamento solicitado' : ''}</strong>
-          <Button size="sm" disabled={control.isPending} onClick={() => control.mutate({ id: active.id, action: active.state === 'paused' ? 'resume' : 'pause' })}>{active.state === 'paused' ? 'Continuar' : 'Pausar após esta carta'}</Button>
-          <Button size="sm" variant="danger" disabled={control.isPending} onClick={() => control.mutate({ id: active.id, action: 'cancel' })}>Cancelar restantes</Button>
-        </div>}
         {batches.data?.batches.map(batch => <details key={batch.id} open={batchActive(batch) || batch.state === 'uncertain'}>
           <summary>{new Date(batch.createdAt * 1000).toLocaleString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })} (Brasília) · {simulation ? 'SIMULAÇÃO · ' : ''}{batch.request?.reward?.name ?? 'Teleportes'} · {batch.sender} · {states[batch.state] ?? batch.state} · {batch.letters.filter(l => l.state === 'sent').length}/{batch.letters.length} enviadas</summary>
           {batch.error && <p role="alert">{batch.error}</p>}
           {batch.state === 'planned' && <Button size="sm" variant="danger" disabled={control.isPending} onClick={() => control.mutate({ id: batch.id, action: 'cancel' })}>Cancelar reserva</Button>}
-          <ul>{batch.letters.map(letter => <li key={letter.tracking}><strong>{letter.recipient}</strong> · {letter.quantity}× {letter.name} <code>{letter.itemCode}</code> · {states[letter.state] ?? letter.state}{letter.sentAt ? ` · ${new Date(letter.sentAt * 1000).toLocaleTimeString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })}` : ''}</li>)}</ul>
+          <ul>{batch.letters.map(letter => <li key={letter.tracking}><strong>{letter.recipient}</strong> · {letter.quantity}× {letter.name} <code>{letter.itemCode}</code> · <LetterStatus state={batch.state === 'planned' ? 'reserved' : letter.state} />{letter.sentAt ? ` · ${new Date(letter.sentAt * 1000).toLocaleTimeString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })}` : ''}</li>)}</ul>
         </details>)}
       </div>
     </ConfirmDialog>

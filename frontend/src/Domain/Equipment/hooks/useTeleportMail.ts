@@ -7,7 +7,7 @@ export interface EventReward { name: string; claims: Record<string, number[]> }
 export interface RewardRecipients { name: string; recipients: { memberId: number; nickname: string; claimIds: number[] }[] }
 export interface TeleportRequest { id: string; sender: string; subject?: string; recipients: string[]; items: { kind: TeleportKind; quantity: number }[]; reward?: EventReward; continuationOf?: string }
 export interface TeleportLetter { kind?: TeleportKind; subject?: string; recipient: string; name: string; itemCode: string; quantity: number; state: string; tracking: string; claimIds?: number[]; sentAt?: number }
-export interface TeleportBatch { id: string; sender: string; state: string; control: string | null; error: string | null; createdAt: number; request?: TeleportRequest; letters: TeleportLetter[]; divisionClosed?: boolean }
+export interface TeleportBatch { id: string; sender: string; state: string; control: string | null; pauseReason?: string | null; error: string | null; createdAt: number; request?: TeleportRequest; letters: TeleportLetter[]; divisionClosed?: boolean }
 const key = ['teleport-mail']
 const terminal = new Set(['completed', 'cancelled', 'uncertain'])
 export function batchActive(batch: TeleportBatch) { return !terminal.has(batch.state) && batch.state !== 'planned' }
