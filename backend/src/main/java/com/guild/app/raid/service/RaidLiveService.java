@@ -306,6 +306,11 @@ public class RaidLiveService {
         return out.toString();
     }
 
+    /** Janela de mapas da DLL (Admin/Líder, MapOverviewService): as mesmas linhas "G" e "B" do fx=5, de todos os mapas. */
+    public String guildOverviewLines() {
+        return guildLines(clock.instant());
+    }
+
     private String guildLines(Instant now) {
         var out = new StringBuilder();
         for (Seen s : seen.values()) {

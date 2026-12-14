@@ -2,6 +2,7 @@ package com.guild.app.raid.controller;
 
 import com.guild.app.common.security.SecurityUtils;
 import com.guild.app.common.enums.Role;
+import com.guild.app.raid.service.MapOverviewService;
 import com.guild.app.raid.service.RaidAccessService;
 import com.guild.app.raid.service.RaidAccessService.AccessView;
 import com.guild.app.raid.service.RaidLiveService;
@@ -28,6 +29,7 @@ public class RaidController {
     private final RaidService service;
     private final RaidLiveService live;
     private final RaidAccessService access;
+    private final MapOverviewService overview;
 
     public record CreateRaidRequest(@NotNull @Size(max = 60) String name) {}
     /** hidden: null ou true = entram ocultos (padrão); false = veem a raid. */
@@ -147,5 +149,14 @@ public class RaidController {
         // fx=8 (DLL 1.64.0+): também o HP e os debuffs dos membros no mesmo mapa ("V"), para essa barra.
         return live.report(character, body, Math.max(0, Math.min(fx, 8))).map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /**
+     * Janela de mapas da DLL (1.83.0; público, pelo nome do personagem; liberado no SecurityConfig): membros, bandeiras
+     * e inimigos de todos os mapas. 403 = personagem que não é de Líder/Administrador.
+     */
+    @GetMapping(value = "/game/overview", produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> gameOverview(@RequestParam(required = false) String character) {
+        return overview.forGame(character).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.status(403).build());
     }
 }

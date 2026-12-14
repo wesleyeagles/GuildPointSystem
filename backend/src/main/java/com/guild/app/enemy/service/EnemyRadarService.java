@@ -184,6 +184,25 @@ public class EnemyRadarService {
         return out.toString();
     }
 
+    /**
+     * Janela de mapas da DLL (Admin/Líder, MapOverviewService): "X<TAB>nick<TAB>guild<TAB>mapa,x,z<TAB>idade<TAB>quem viu"
+     * de cada inimigo visto nos últimos {@link #SITE_KEEP} (o mesmo tempo da lista do site), de todos os mapas.
+     */
+    public String overviewLines() {
+        var watched = new HashSet<>(guildNames());
+        if (watched.isEmpty()) return "";
+        Instant now = clock.instant();
+        var out = new StringBuilder();
+        for (Sighting s : sightings.values()) {
+            long age = Duration.between(s.at(), now).toSeconds();
+            if (age < 0 || age > SITE_KEEP.toSeconds() || !watched.contains(s.guild())) continue;
+            out.append("X\t").append(s.nick()).append('\t').append(s.guild()).append('\t')
+                .append(s.spot().map()).append(',').append(s.spot().x()).append(',').append(s.spot().z())
+                .append('\t').append(age).append('\t').append(s.reporter().replaceAll("[\\p{Cntrl}]", " ")).append('\n');
+        }
+        return out.toString();
+    }
+
     @Scheduled(fixedDelay = 60_000)
     public void prune() {
         Instant limit = clock.instant().minus(SITE_KEEP);
