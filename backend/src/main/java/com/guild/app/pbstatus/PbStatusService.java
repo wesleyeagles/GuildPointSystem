@@ -81,6 +81,11 @@ public class PbStatusService {
     @Transactional(readOnly = true)
     public String forGame(String character, Long since) {
         if (!approved(character)) throw new AppException("Personagem sem conta aprovada no site.", HttpStatus.FORBIDDEN);
+        return kbase(since);
+    }
+
+    /** O mesmo texto do {@link #forGame}, sem a conferência do membro (quem chama já conferiu: Mapa Geral). */
+    public String kbase(Long since) {
         Instant now = clock.instant();
         boolean first = !now.isBefore(wantedUntil);
         wantedUntil = now.plus(WANTED);

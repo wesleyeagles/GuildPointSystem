@@ -32,7 +32,9 @@ public class AccessLogFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         // Only the API: uploads/static files and the actuator would only add volume.
-        return !request.getRequestURI().startsWith("/api/") || "OPTIONS".equals(request.getMethod());
+        // A vida dos PBs (/api/pb-live/game) vai e volta varias vezes por segundo: so encheria o log.
+        return !request.getRequestURI().startsWith("/api/") || request.getRequestURI().startsWith("/api/pb-live/game")
+                || "OPTIONS".equals(request.getMethod());
     }
 
     @Override

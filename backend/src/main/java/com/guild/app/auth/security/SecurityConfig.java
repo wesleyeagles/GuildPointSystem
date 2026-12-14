@@ -87,6 +87,9 @@ public class SecurityConfig {
                         // Janela de mapas da DLL: so responde a personagem de Lider/Administrador.
                         .requestMatchers(HttpMethod.GET, "/api/raids/game/overview").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/ally/game/status").permitAll()
+                        // Vida dos PBs ao vivo (Mapa Geral): quem esta perto manda, quem ve pergunta; pelo nome do personagem
+                        .requestMatchers(HttpMethod.GET, "/api/pb-live/game").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/pb-live/game").permitAll()
                         // PBs da guilda no painel do jogo: so responde a personagem de membro aprovado.
                         .requestMatchers(HttpMethod.GET, "/api/rotation/bosses/game").permitAll()
                         // Shout no jogo pela DLL: ver/enviar so para personagem de membro aprovado (enviar: Lider/Admin).

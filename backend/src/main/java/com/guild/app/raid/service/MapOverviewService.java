@@ -56,6 +56,21 @@ public class MapOverviewService {
         return Optional.of(out.toString());
     }
 
+    private final java.util.Map<String, Long> allowedUntil = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Mesma conferência do forGame, guardada 30 s (a vida dos PBs pergunta várias vezes por segundo). */
+    public boolean canView(String character) {
+        if (character == null || character.isBlank() || character.length() > 32) return false;
+        String key = character.strip().toLowerCase(java.util.Locale.ROOT);
+        long now = System.currentTimeMillis();
+        Long until = allowedUntil.get(key);
+        if (until != null && until > now) return true;
+        if (!leader(character) && !viewers.isViewer(character)) return false;
+        if (allowedUntil.size() > 500) allowedUntil.clear();
+        allowedUntil.put(key, now + 30_000);
+        return true;
+    }
+
     private boolean leader(String character) {
         if (character == null || character.isBlank() || character.length() > 32) return false;
         return members.findByGameCharacter(character.strip()).stream().anyMatch(m -> eligible(m) && m.getRole().isAtLeast(Role.ADMINISTRADOR));
