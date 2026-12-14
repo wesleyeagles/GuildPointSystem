@@ -33,8 +33,8 @@ public class DllReleaseController {
 
     /** Download da versao mais recente. Publico (SecurityConfig): o link e aberto sem o token. */
     @GetMapping("/download")
-    public ResponseEntity<byte[]> download() {
-        return service.latestFile()
+    public ResponseEntity<byte[]> download(@RequestParam(value = "channel", required = false) String channel) {
+        return service.latestFile(channel)
                 .map(release -> ResponseEntity.ok()
                         .contentType(MediaType.APPLICATION_OCTET_STREAM)
                         .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
@@ -45,8 +45,8 @@ public class DllReleaseController {
     }
 
     @GetMapping("/releases")
-    public List<DllReleaseView> releases() {
-        return service.releases();
+    public List<DllReleaseView> releases(@RequestParam(value = "channel", required = false) String channel) {
+        return service.releases(channel);
     }
 
     /**
@@ -55,7 +55,8 @@ public class DllReleaseController {
      */
     @PostMapping("/releases")
     @ResponseStatus(HttpStatus.CREATED)
-    public DllReleaseView publish(@RequestParam("version") String version,
+    public DllReleaseView publish(@RequestParam(value = "channel", required = false) String channel,
+                                  @RequestParam("version") String version,
                                   @RequestParam(value = "notes", required = false) String notes,
                                   @RequestParam(value = "file", required = false) MultipartFile file,
                                   @RequestParam(value = "dll", required = false) MultipartFile dll,
@@ -63,21 +64,22 @@ public class DllReleaseController {
             throws IOException {
         String signatureText = signature == null || signature.isEmpty() || signature.getSize() > 1024
                 ? null : new String(signature.getBytes(), StandardCharsets.US_ASCII);
-        return service.publish(version, notes, file, dll, signatureText);
+        return service.publish(channel, version, notes, file, dll, signatureText);
     }
 
     /** Publico: a DLL instalada pergunta se ha versao nova (204 = nenhuma com atualizacao automatica). */
     @GetMapping("/update")
-    public ResponseEntity<DllUpdateManifest> updateManifest() {
-        return service.updateManifest()
+    public ResponseEntity<DllUpdateManifest> updateManifest(@RequestParam(value = "channel", required = false) String channel) {
+        return service.updateManifest(channel)
                 .map(manifest -> ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-cache").body(manifest))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /** Publico: o version.dll assinado (a DLL confere sha256 e assinatura antes de usar). */
     @GetMapping("/update/file")
-    public ResponseEntity<byte[]> updateFile(@RequestParam("v") String version) {
-        return service.updateFile(version)
+    public ResponseEntity<byte[]> updateFile(@RequestParam(value = "channel", required = false) String channel,
+                                             @RequestParam("v") String version) {
+        return service.updateFile(channel, version)
                 .map(bytes -> ResponseEntity.ok()
                         .contentType(MediaType.APPLICATION_OCTET_STREAM)
                         .header(HttpHeaders.CACHE_CONTROL, "no-cache")

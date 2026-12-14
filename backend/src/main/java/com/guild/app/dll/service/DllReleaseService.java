@@ -17,6 +17,7 @@ import com.guild.app.dll.dto.DllConnectionView;
 import java.time.Instant;
 import java.time.Duration;
 import java.util.stream.Collectors;
+import com.guild.app.dll.entity.DllChannel;
 import com.guild.app.dll.entity.DllRelease;
 import com.guild.app.dll.repository.DllReleaseRepository;
 import com.guild.app.log.service.AuditLogService;
@@ -71,13 +72,21 @@ public class DllReleaseService {
     /** Arquivo da versao mais recente (download publico: a DLL e distribuida para todos). */
     @Transactional(readOnly = true)
     public Optional<DllRelease> latestFile() {
-        return latest().flatMap(view -> releaseRepository.findById(view.id()))
+        return latestFile(DllChannel.CERBERUS);
+    }
+
+    /** Como {@link #latestFile()}, do canal (?channel=allyinfo = o .zip para mandar aos aliados). */
+    @Transactional(readOnly = true)
+    public Optional<DllRelease> latestFile(String channelText) {
+        String channel = channel(channelText);
+        return releaseRepository.findViewsByChannel(channel).stream().findFirst()
+                .flatMap(view -> releaseRepository.findById(view.id()))
                 .map(release -> {
                     byte[] dll = release.getUpdateData();
                     if (dll != null && dll.length > 0) {
                         // Build a download copy without changing the persisted release or auto-update.
                         var download = new DllRelease();
-                        download.setFileName("CerberusBags-" + release.getVersion() + ".zip");
+                        download.setFileName(DllChannel.product(channel) + "-" + release.getVersion() + ".zip");
                         try { download.setFileData(zipDll(dll)); }
                         catch (IOException e) { throw new UncheckedIOException(e); }
                         return download;
@@ -103,14 +112,31 @@ public class DllReleaseService {
 
     @Transactional(readOnly = true)
     public List<DllReleaseView> releases() {
+        return releases(DllChannel.CERBERUS);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DllReleaseView> releases(String channel) {
         SecurityUtils.requireRole(Role.ADMINISTRADOR);
-        return releaseRepository.findAllViews();
+        return releaseRepository.findViewsByChannel(channel(channel));
+    }
+
+    /** Canal conhecido ou 400. */
+    private static String channel(String text) {
+        return DllChannel.parse(text).orElseThrow(() ->
+                new AppException("Canal de DLL desconhecido: " + text, HttpStatus.BAD_REQUEST));
     }
 
     /** Manifesto da atualizacao automatica mais recente (rota publica, lida pela DLL). */
     @Transactional(readOnly = true)
     public Optional<DllUpdateManifest> updateManifest() {
-        return releaseRepository.findUpdateManifests().stream().findFirst();
+        return updateManifest(DllChannel.CERBERUS);
+    }
+
+    /** Manifesto do canal (a allyinfo pergunta com ?channel=allyinfo e só recebe as versões dela). */
+    @Transactional(readOnly = true)
+    public Optional<DllUpdateManifest> updateManifest(String channel) {
+        return releaseRepository.findUpdateManifestsByChannel(channel(channel)).stream().findFirst();
     }
 
     /** Guarda a última versão com atualização automática por {@link #ANNOUNCE_TTL_MS}: o shout pergunta a cada 5 s por jogador. */
@@ -135,7 +161,12 @@ public class DllReleaseService {
     /** version.dll assinado de uma versao com atualizacao automatica. */
     @Transactional(readOnly = true)
     public Optional<byte[]> updateFile(String version) {
-        return releaseRepository.findByVersion(version).map(DllRelease::getUpdateData);
+        return updateFile(DllChannel.CERBERUS, version);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<byte[]> updateFile(String channel, String version) {
+        return releaseRepository.findByChannelAndVersion(channel(channel), version).map(DllRelease::getUpdateData);
     }
 
     /** Publicacao so com o pacote (.rar/.zip), sem atualizacao automatica. */
@@ -152,17 +183,29 @@ public class DllReleaseService {
     @Transactional
     public DllReleaseView publish(String version, String notes, MultipartFile file, MultipartFile dll,
                                   String signature) throws IOException {
+        return publish(DllChannel.CERBERUS, version, notes, file, dll, signature);
+    }
+
+    /**
+     * Como acima, num canal. A allyinfo (DLL dos aliados) tem as versões dela, o "AllyInfo/<versao>" embutido
+     * e não avisa ninguém do site: quem se atualiza são só as DLLs dos aliados, pela verificação automática.
+     */
+    @Transactional
+    public DllReleaseView publish(String channelText, String version, String notes, MultipartFile file,
+                                  MultipartFile dll, String signature) throws IOException {
         SecurityUtils.requireRole(Role.ADMINISTRADOR);
+        String channel = channel(channelText);
+        boolean ours = DllChannel.CERBERUS.equals(channel);
         MemberPrincipal actor = SecurityUtils.currentMember();
 
         String cleanVersion = version == null ? "" : version.trim();
         if (!DllVersion.isValid(cleanVersion)) {
             throw new AppException("Versão inválida. Use números separados por ponto, ex.: 1.2.0.", HttpStatus.BAD_REQUEST);
         }
-        if (releaseRepository.existsByVersion(cleanVersion)) {
+        if (releaseRepository.existsByChannelAndVersion(channel, cleanVersion)) {
             throw new AppException("A versão " + cleanVersion + " já foi publicada.", HttpStatus.CONFLICT);
         }
-        Optional<DllReleaseView> current = latest();
+        Optional<DllReleaseView> current = releaseRepository.findViewsByChannel(channel).stream().findFirst();
         if (current.isPresent() && DllVersion.compare(cleanVersion, current.get().version()) <= 0) {
             throw new AppException("A nova versão precisa ser maior que a atual (" + current.get().version() + ").",
                     HttpStatus.BAD_REQUEST);
@@ -176,8 +219,9 @@ public class DllReleaseService {
 
         DllRelease release = new DllRelease();
         release.setVersion(cleanVersion);
+        release.setChannel(channel);
         release.setNotes(notes == null || notes.isBlank() ? null : notes.trim());
-        if (hasDll) attachSignedDll(release, cleanVersion, dll, signature);
+        if (hasDll) attachSignedDll(release, channel, cleanVersion, dll, signature);
 
         if (hasPackage) {
             String fileName = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().trim();
@@ -192,20 +236,21 @@ public class DllReleaseService {
             release.setFileData(file.getBytes());
         } else {
             // Download manual: .zip com o mesmo version.dll assinado.
-            release.setFileName("CerberusBags-" + cleanVersion + ".zip");
+            release.setFileName(DllChannel.product(channel) + "-" + cleanVersion + ".zip");
             release.setFileData(zipDll(release.getUpdateData()));
         }
         release.setFileSize(release.getFileData().length);
         release.setPublishedBy(memberRepository.getReferenceById(actor.getId()));
         release = releaseRepository.save(release);
-        announcedAt = 0;   // a DLL fica sabendo da versão nova no próximo shout (ver announcedVersion)
+        if (ours) announcedAt = 0;   // a DLL fica sabendo da versão nova no próximo shout (ver announcedVersion)
 
         DllReleaseView view = new DllReleaseView(release.getId(), release.getVersion(), release.getNotes(),
                 release.getFileName(), release.getFileSize(), actor.getNickname(), release.getPublishedAt(), hasDll);
         auditLogService.log(AuditLogType.DLL_RELEASED, actor, null,
-                Map.of("version", cleanVersion, "fileName", release.getFileName(), "autoUpdate", hasDll));
-        // Todo mundo online recebe o aviso de nova versao na hora (apos o commit).
-        webSocketPublisher.publishDllRelease(view);
+                Map.of("version", cleanVersion, "fileName", release.getFileName(), "autoUpdate", hasDll,
+                        "channel", channel));
+        // Todo mundo online recebe o aviso de nova versao na hora (apos o commit). A dos aliados não é para o site.
+        if (ours) webSocketPublisher.publishDllRelease(view);
         return view;
     }
 
@@ -213,7 +258,7 @@ public class DllReleaseService {
      * Confere o version.dll antes de aceitar: DLL x86 com "CerberusBags/<versao>" embutido e
      * assinatura valida. O que a DLL instalada recusaria, o site recusa na publicacao.
      */
-    private void attachSignedDll(DllRelease release, String version, MultipartFile dll, String signature)
+    private void attachSignedDll(DllRelease release, String channel, String version, MultipartFile dll, String signature)
             throws IOException {
         if (dll.getSize() > MAX_DLL_SIZE) {
             throw new AppException("O version.dll passa de 4 MB.", HttpStatus.BAD_REQUEST);
@@ -222,9 +267,10 @@ public class DllReleaseService {
         if (!isX86Dll(bytes)) {
             throw new AppException("O arquivo enviado não é um version.dll (DLL x86).", HttpStatus.BAD_REQUEST);
         }
-        if (!containsUserAgent(bytes, version)) {
+        String product = DllChannel.product(channel);
+        if (!containsUserAgent(bytes, product, version)) {
             throw new AppException("O version.dll não é da versão " + version
-                    + " (não tem CerberusBags/" + version + " embutido).", HttpStatus.BAD_REQUEST);
+                    + " (não tem " + product + "/" + version + " embutido).", HttpStatus.BAD_REQUEST);
         }
         if (signature == null || signature.isBlank()) {
             throw new AppException("Envie a assinatura (version.dll.sig) gerada pelo dll-signing.ps1.",
@@ -253,7 +299,11 @@ public class DllReleaseService {
 
     /** User-Agent UTF-16 com terminador: "1.2" nao casa com "1.2.0". */
     static boolean containsUserAgent(byte[] dll, String version) {
-        byte[] ua = ("CerberusBags/" + version + "\0").getBytes(StandardCharsets.UTF_16LE);
+        return containsUserAgent(dll, "CerberusBags", version);
+    }
+
+    static boolean containsUserAgent(byte[] dll, String product, String version) {
+        byte[] ua = (product + "/" + version + "\0").getBytes(StandardCharsets.UTF_16LE);
         outer:
         for (int i = 0; i + ua.length <= dll.length; i++) {
             for (int j = 0; j < ua.length; j++) if (dll[i + j] != ua[j]) continue outer;

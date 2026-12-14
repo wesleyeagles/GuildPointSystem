@@ -1,5 +1,6 @@
 package com.guild.app.pbhistory.service;
 
+import com.guild.app.ally.service.PbLiveService;
 import com.guild.app.auth.security.MemberPrincipal;
 import com.guild.app.common.enums.AuditLogType;
 import com.guild.app.common.enums.MemberStatus;
@@ -43,6 +44,7 @@ public class PbHistoryService {
     private final JdbcTemplate jdbc;
     private final MemberRepository members;
     private final AuditLogService audit;
+    private final PbLiveService pbLive;
     private Clock clock = Clock.systemUTC();
 
     /** Testes: relógio fixo (pelo proxy do Spring chega no serviço de verdade). */
@@ -110,14 +112,32 @@ public class PbHistoryService {
         for (String line : lines) {
             String[] f = line.split("\t", -1);
             if (f.length == 2 && f[0].equals("C")) candidate(f[1].strip(), mapName, bosses, now);
-            else if (f.length == 6 && f[0].equals("P")) alive(member, map, mapName, f, bosses, now);
-            else if (f.length == 3 && f[0].equals("D")) death(member, map, f, bosses, now);
+            else if (f.length == 6 && f[0].equals("P")) { alive(member, map, mapName, f, bosses, now); live(map, f); }
+            else if (f.length == 6 && f[0].equals("H")) live(map, f);
+            else if (f.length == 3 && f[0].equals("D")) { death(member, map, f, bosses, now); pbLive.died(map, number(f[1]), f[2].strip()); }
             else if (f.length == 5 && f[0].equals("G")) bounds(map, f, now);
         }
         StringBuilder sb = new StringBuilder("A\t1\n");
         jdbc.queryForList("SELECT name FROM pb_boss ORDER BY name", String.class)
             .forEach(n -> sb.append("B\t").append(n).append('\n'));
         return sb.toString();
+    }
+
+    /**
+     * Vida do boss agora (Mapa Geral, PbLiveService): "P" (a cada 10 s, também vai ao histórico) e "H" (DLL 1.84.0+,
+     * a cada 2 s, só em memória), mesmo formato: serial x z hp nome.
+     */
+    private void live(int map, String[] f) {
+        try {
+            long serial = Long.parseLong(f[1]);
+            int x = Integer.parseInt(f[2]), z = Integer.parseInt(f[3]), hp = Integer.parseInt(f[4]);
+            if (serial < 0 || Math.abs(x) > MAX_COORDINATE || Math.abs(z) > MAX_COORDINATE) return;
+            pbLive.alive(map, serial, x, z, hp, f[5].strip());
+        } catch (NumberFormatException ignored) { }
+    }
+
+    private static long number(String text) {
+        try { return Long.parseLong(text); } catch (NumberFormatException e) { return -1; }
     }
 
     private void candidate(String name, String mapName, Set<String> bosses, Instant now) {
@@ -311,6 +331,7 @@ public class PbHistoryService {
             INSERT INTO pb_boss(name,label,kind,added_by) VALUES(?,?,?,?)
             ON CONFLICT (name) DO UPDATE SET label=EXCLUDED.label, kind=EXCLUDED.kind""", n, l, kind, member.getId());
         audit.log(AuditLogType.PB_BOSS_UPDATED, member, member, Map.of("name", n, "kind", kind, "label", l == null ? "" : l));
+        pbLive.namesChanged();
         return overview(actor);
     }
 
@@ -320,6 +341,7 @@ public class PbHistoryService {
         Member member = adminOrThrow(actor);
         if (jdbc.update("DELETE FROM pb_boss WHERE name=?", name) == 0) throw new AppException("Boss não encontrado", HttpStatus.NOT_FOUND);
         audit.log(AuditLogType.PB_BOSS_UPDATED, member, member, Map.of("name", name, "removed", true));
+        pbLive.namesChanged();
         return overview(actor);
     }
 

@@ -113,6 +113,18 @@ public class EnemyRadarService {
      * sem posição de quem viu, não há em que mapa pôr o ponto, e o envio é ignorado.
      */
     public void report(Member reporter, Spot here, List<Seen> seen) {
+        store(reporter.getId(), reporter.getNickname(), here, seen);
+    }
+
+    /**
+     * O que a DLL de um aliado (allyinfo, sem conta no site) viu: entra igual, com quem viu = "nick (guild)".
+     * Sem id de membro, a lista do site não sabe o mapa/região de quem viu.
+     */
+    public void reportFromAlly(String reporter, Spot here, List<Seen> seen) {
+        store(0, reporter, here, seen);
+    }
+
+    private void store(long reporterId, String reporterName, Spot here, List<Seen> seen) {
         if (here == null || seen.isEmpty()) return;
         var watched = new HashSet<>(guildNames());
         if (watched.isEmpty()) return;
@@ -122,7 +134,7 @@ public class EnemyRadarService {
             if (taken++ >= MAX_PER_REPORT) break;
             if (!watched.contains(s.guild())) continue;
             sightings.put(s.nick().toLowerCase(Locale.ROOT),
-                new Sighting(s.nick(), s.guild(), new Spot(here.map(), s.x(), s.z()), now, reporter.getId(), reporter.getNickname(),
+                new Sighting(s.nick(), s.guild(), new Spot(here.map(), s.x(), s.z()), now, reporterId, reporterName,
                     s.serial(), here));
         }
     }
@@ -248,7 +260,8 @@ public class EnemyRadarService {
             .filter(s -> watched.contains(s.guild()) && !s.at().isBefore(now.minus(SITE_KEEP)))
             .sorted(Comparator.comparing(Sighting::at).reversed())
             .map(s -> {
-                String[] place = where.computeIfAbsent(s.reporterId(), id -> statuses.findFirstByMemberIdOrderByUpdatedAtDesc(id)
+                String[] place = s.reporterId() <= 0 ? new String[]{null, null}
+                    : where.computeIfAbsent(s.reporterId(), id -> statuses.findFirstByMemberIdOrderByUpdatedAtDesc(id)
                     .map(c -> new String[]{c.getMapName(), c.getRegionName()}).orElse(new String[]{null, null}));
                 return new SightingView(s.nick(), s.guild(), place[0], place[1], s.reporter(),
                     Math.max(0, Duration.between(s.at(), now).toSeconds()));

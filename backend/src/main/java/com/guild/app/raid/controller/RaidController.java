@@ -153,10 +153,12 @@ public class RaidController {
 
     /**
      * Janela de mapas da DLL (1.83.0; público, pelo nome do personagem; liberado no SecurityConfig): membros, bandeiras
-     * e inimigos de todos os mapas. 403 = personagem que não é de Líder/Administrador.
+     * e inimigos de todos os mapas. 403 = personagem que não é de Líder/Administrador nem está na lista do Admin.
      */
     @GetMapping(value = "/game/overview", produces = "text/plain;charset=UTF-8")
-    public ResponseEntity<String> gameOverview(@RequestParam(required = false) String character) {
-        return overview.forGame(character).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.status(403).build());
+    public ResponseEntity<String> gameOverview(@RequestParam(required = false) String character,
+                                               @RequestParam(defaultValue = "1") int v) {
+        // v=2 (DLL 1.84.0+ e allyinfo): também os aliados ("A") e a vida dos PBs ("P").
+        return overview.forGame(character, v).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.status(403).build());
     }
 }

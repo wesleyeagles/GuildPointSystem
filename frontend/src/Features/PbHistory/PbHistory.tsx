@@ -14,7 +14,7 @@ import {
   type PbOverview,
 } from '@/Domain/PbHistory/hooks/usePbHistory'
 import { mapLabel } from '@/Domain/Location/gameMaps'
-import { gameMapPoint } from '@/Domain/Location/gameMapPoint'
+import { GAME_MAP_SIDE, gameMapPoint } from '@/Domain/Location/gameMapPoint'
 import { publicAssetUrl } from '@/Shared/utils/publicAssetUrl'
 import { Button } from '@/Shared/ui/components/Button/Button'
 import { Panel } from '@/Shared/ui/components/Panel/Panel'
@@ -117,13 +117,12 @@ function BossMap({ kill }: { kill: PbKill }) {
   const placement = gameMapPoint(kill.mapCode, kill.x, kill.z, live)
   if (!placement) return null
   const { geometry, px, py } = placement
-  // A bolinha acompanha o tamanho da imagem (o mapa de Elan tem 1400 px; o de Sette, 400).
-  const r = Math.max(geometry.width, geometry.height) / 70
+  // A imagem fica com 400x400, sem esticar, como a janela do mapa do jogo desenha.
+  const r = GAME_MAP_SIDE / 70
   return (
     <figure className="pb-history__map">
-      <svg viewBox={`0 0 ${geometry.width} ${geometry.height}`} role="img" aria-label={`${bossName(kill)} em ${geometry.name}`}>
-        <image href={publicAssetUrl(geometry.image)} x="0" y="0" width={geometry.width} height={geometry.height}
-          preserveAspectRatio="none" />
+      <svg viewBox={`0 0 ${GAME_MAP_SIDE} ${GAME_MAP_SIDE}`} role="img" aria-label={`${bossName(kill)} em ${geometry.name}`}>
+        <image href={publicAssetUrl(geometry.image)} x="0" y="0" width={GAME_MAP_SIDE} height={GAME_MAP_SIDE} />
         <circle className="pb-history__map-pulse" cx={px} cy={py} r={r * 1.8} strokeWidth={r / 2.5} />
         <circle className="pb-history__map-dot" cx={px} cy={py} r={r} strokeWidth={r / 3.5} />
       </svg>

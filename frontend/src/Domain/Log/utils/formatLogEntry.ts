@@ -19,6 +19,7 @@ const LOG_TYPE_LABELS: Record<AuditLogType, string> = {
   MEME_VIDEO_SENT: 'Vídeo enviado para o jogo',
   ROULETTE_SPUN: 'Roleta no jogo',
   AUTO_POINT_RULE_UPDATED: 'Regra de pontos automáticos alterada',
+  MAP_OVERVIEW_VIEWER_UPDATED: 'Lista do Mapa Geral alterada',
   DLL_RELEASED: 'Nova versão da DLL',
   PARTY_QUEUE_UPDATED: 'Fila de PT atualizada',
   ROTATION_UPDATED: 'Rotação atualizada',
@@ -116,6 +117,8 @@ export function formatLogDetails(log: AuditLogEntry): string {
         .filter(Boolean).join(', ')
       return `${p.removed ? 'Removido: ' : ''}${str(p.item)}${filters ? ` (${filters})` : ''}`
     }
+    case 'MAP_OVERVIEW_VIEWER_UPDATED':
+      return `${p.removed ? 'Removido: ' : 'Liberado: '}${str(p.character)}${p.note ? ` (${str(p.note)})` : ''}`
     case 'ENEMY_GUILD_UPDATED':
       return `${p.removed ? 'Removida: ' : 'Adicionada: '}${str(p.guild)}`
     case 'MEME_VIDEO_SENT':

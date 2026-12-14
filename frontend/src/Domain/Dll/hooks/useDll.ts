@@ -126,7 +126,10 @@ export function usePublishDll() {
       dll,
       signature,
       file,
+      channel,
     }: {
+      /** "allyinfo" = DLL dos aliados (versões e atualização à parte); vazio = a nossa. */
+      channel?: 'allyinfo'
       version: string
       notes: string
       /** version.dll e version.dll.sig (tools/dll-signing.ps1): atualização automática. */
@@ -136,6 +139,7 @@ export function usePublishDll() {
       file: File | null
     }) => {
       const formData = new FormData()
+      if (channel) formData.append('channel', channel)
       formData.append('version', version)
       if (notes.trim()) formData.append('notes', notes)
       if (dll) formData.append('dll', dll)

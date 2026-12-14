@@ -90,11 +90,15 @@ class DllAutoUpdateTest {
 
     /** DLL x86 minima com o User-Agent da versao em UTF-16. */
     static byte[] fakeDll(String version) {
+        return fakeDll("CerberusBags", version);
+    }
+
+    static byte[] fakeDll(String product, String version) {
         byte[] dll = new byte[0x600];
         dll[0] = 'M'; dll[1] = 'Z';
         ByteBuffer.wrap(dll).order(ByteOrder.LITTLE_ENDIAN).putInt(0x3C, 0x80)
                 .put(0x80, (byte) 'P').put(0x81, (byte) 'E').putShort(0x84, (short) 0x14C).putShort(0x96, (short) 0x2102);
-        byte[] ua = ("CerberusBags/" + version + "\0").getBytes(StandardCharsets.UTF_16LE);
+        byte[] ua = (product + "/" + version + "\0").getBytes(StandardCharsets.UTF_16LE);
         System.arraycopy(ua, 0, dll, 0x200, ua.length);
         return dll;
     }
@@ -163,6 +167,29 @@ class DllAutoUpdateTest {
         assertFalse(view.autoUpdate());
         assertTrue(releases.updateManifest().isEmpty());
         assertTrue(releases.updateFile("1.1.0").isEmpty());
+    }
+
+    @Test void allyInfoChannelHasItsOwnVersionsAndNeverMixesWithOurs() throws Exception {
+        byte[] ours = fakeDll("1.83.0"), ally = fakeDll("AllyInfo", "1.0.0");
+        releases.publish("1.83.0", null, null, dll(ours), sign("1.83.0", ours, KEYS.getPrivate()));
+        // A allyinfo começa em 1.0.0 mesmo com a nossa em 1.83.0; precisa ter "AllyInfo/1.0.0" embutido.
+        assertThrows(AppException.class, () ->
+                releases.publish("allyinfo", "1.0.0", null, null, dll(ours), sign("1.0.0", ours, KEYS.getPrivate())));
+        var view = releases.publish("allyinfo", "1.0.0", "Mapa geral", null, dll(ally), sign("1.0.0", ally, KEYS.getPrivate()));
+        assertEquals("AllyInfo-1.0.0.zip", view.fileName());
+        assertThrows(AppException.class, () -> releases.publish("outro", "1.0.0", null, null, dll(ally), "x"));
+
+        assertEquals("1.83.0", releases.updateManifest().orElseThrow().version());
+        assertEquals("1.0.0", releases.updateManifest("allyinfo").orElseThrow().version());
+        assertTrue(releases.updateFile("1.0.0").isEmpty());
+        assertArrayEquals(ally, releases.updateFile("allyinfo", "1.0.0").orElseThrow());
+        assertEquals(1, releases.releases().size());
+        assertEquals(1, releases.releases("allyinfo").size());
+        assertEquals("1.83.0", releases.latest().orElseThrow().version());
+        // O site não avisa os membros da versão dos aliados (só a nossa foi anunciada).
+        org.mockito.Mockito.verify(ws, org.mockito.Mockito.times(1)).publishDllRelease(org.mockito.ArgumentMatchers.any());
+        mvc.perform(get("/api/dll/update").param("channel", "allyinfo"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.version").value("1.0.0"));
     }
 
     @Test void productionKeyIsAValidP256Key() {

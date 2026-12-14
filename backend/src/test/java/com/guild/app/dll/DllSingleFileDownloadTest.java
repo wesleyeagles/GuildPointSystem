@@ -26,7 +26,7 @@ class DllSingleFileDownloadTest {
         byte[] original={1,2,3}, dll={77,90,5,6};
         release.setFileData(original);release.setUpdateData(dll);
         release.setUpdateSignature("existing-signature");release.setUpdateSha256("existing-sha256");
-        when(repo.findAllViews()).thenReturn(List.of(new DllReleaseView(1L,"1.52.3","minor fixes","original.zip",3,"Admin",Instant.EPOCH,true)));
+        when(repo.findViewsByChannel("cerberus")).thenReturn(List.of(new DllReleaseView(1L,"1.52.3","minor fixes","original.zip",3,"Admin",Instant.EPOCH,true)));
         when(repo.findById(1L)).thenReturn(Optional.of(release));
         var service=new DllReleaseService(mock(DllSignatureVerifier.class),repo,mock(CharacterStatusRepository.class),mock(MemberRepository.class),mock(AuditLogService.class),mock(WebSocketPublisher.class));
         var download=service.latestFile().orElseThrow();

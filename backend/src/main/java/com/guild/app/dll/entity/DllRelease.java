@@ -18,8 +18,12 @@ public class DllRelease {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 32, unique = true)
+    @Column(nullable = false, length = 32)
     private String version;
+
+    /** "cerberus" (a nossa DLL) ou "allyinfo" (a dos aliados); a versão é única dentro do canal (V157). */
+    @Column(nullable = false, length = 20)
+    private String channel = DllChannel.CERBERUS;
 
     private String notes;
 

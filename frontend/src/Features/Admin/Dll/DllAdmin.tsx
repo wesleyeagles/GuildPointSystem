@@ -9,6 +9,7 @@ import { MarketPriceSettings } from './MarketPriceSettings'
 import { MarketWatchSettings } from './MarketWatchSettings'
 import { AllyGuildSettings } from './AllyGuildSettings'
 import { EnemyRadarSettings } from './EnemyRadarSettings'
+import { AllyInfoSettings } from './AllyInfoSettings'
 import { MemeVideoSettings } from './MemeVideoSettings'
 import { ArrowSizeSettings } from './ArrowSizeSettings'
 import { RouletteSettings } from './RouletteSettings'
@@ -231,6 +232,7 @@ export function DllAdminPage() {
 
       <AllyGuildSettings />
       <EnemyRadarSettings />
+      <AllyInfoSettings />
 
       <MemeVideoSettings />
 

@@ -129,7 +129,7 @@ public class RaidLiveService {
         return new Report(parseVitals(lines[0]), effects, position, flag, target, List.copyOf(enemies));
     }
 
-    static Position parsePosition(String text) {
+    public static Position parsePosition(String text) {
         String[] f = text.split("\t", -1);
         if (f.length != 3) throw invalid();
         try {
@@ -143,7 +143,7 @@ public class RaidLiveService {
      * "nick<TAB>guild<TAB>x<TAB>z[<TAB>serial]": nick e guild como o jogo escreve (até 16 caracteres, sem espaço);
      * o serial do jogador (DLL 1.54.0+) é o que a seta automática usa.
      */
-    static EnemyRadarService.Seen parseEnemy(String text) {
+    public static EnemyRadarService.Seen parseEnemy(String text) {
         String[] f = text.split("\t", -1);
         if ((f.length != 4 && f.length != 5) || !gameName(f[0]) || !gameName(f[1])) throw invalid();
         try {
