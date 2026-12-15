@@ -30,7 +30,7 @@ class EnemyRadarTest {
     @MockitoBean WebSocketPublisher ws;
     final List<Long> created = new ArrayList<>();
     long adminId, scoutId, otherId;
-    String scoutNick, otherNick;
+    String adminNick, scoutNick, otherNick;
     static final String VITALS = "50\t10\t800\t0\t300\t0\t40";
 
     long member(String nick, String role) {
@@ -44,7 +44,8 @@ class EnemyRadarTest {
 
     @BeforeEach void setup() {
         jdbc.update("DELETE FROM enemy_guild");
-        adminId = member(nick("Adm"), "ADMINISTRADOR");
+        adminNick = nick("Adm");
+        adminId = member(adminNick, "ADMINISTRADOR");
         scoutNick = nick("Scout");
         scoutId = member(scoutNick, "MEMBRO");
         otherNick = nick("Other");
@@ -88,7 +89,11 @@ class EnemyRadarTest {
         assertTrue(first.startsWith("N\n") && first.contains("W\tBetrayed\n"), first);
         // Quem viu manda o nick, a guild e a posição; guild fora da lista é ignorada.
         report(scoutNick, 6, VITALS + "\nL\t3\t100\t200\nX\tJudas\tBetrayed\t110\t-220\nX\tPik\tLegacy\t1\t2\nX\tFake\tBetrayeb\t5\t5");
-        String seen = report(otherNick, 6, VITALS + "\nL\t1\t0\t0");
+        // Os pontos vermelhos ("X") só vão para quem vê o Mapa Geral (Líder/Admin ou a lista do Admin); o membro comum
+        // recebe só as guilds ("W"), para continuar reportando.
+        String plain = report(otherNick, 6, VITALS + "\nL\t1\t0\t0");
+        assertTrue(plain.contains("W\tBetrayed\n") && !plain.contains("X\t"), plain);
+        String seen = report(adminNick, 6, VITALS + "\nL\t1\t0\t0");
         assertTrue(seen.contains("X\tJudas\tBetrayed\t3,110,-220\t"), seen);
         assertFalse(seen.contains("Pik") || seen.contains("Fake"), seen);
         // DLL antiga (fx=5) não recebe as linhas novas, que ela recusaria.
@@ -100,11 +105,11 @@ class EnemyRadarTest {
         assertEquals(scoutNick, sighting.seenBy());
         // Sem posição de quem viu, não há mapa para o ponto: o envio é ignorado.
         report(scoutNick, 6, VITALS + "\nX\tMaterWelon\tBetrayed\t1\t1");
-        assertFalse(report(otherNick, 6, VITALS).contains("MaterWelon"));
+        assertFalse(report(adminNick, 6, VITALS).contains("MaterWelon"));
         // Tirar a guild da lista apaga os pontos dela.
         long id = radar.view(as(adminId)).guilds().getFirst().id();
         radar.remove(id, as(adminId));
-        String after = report(otherNick, 6, VITALS);
+        String after = report(adminNick, 6, VITALS);
         assertFalse(after.contains("Judas") || after.contains("W\t"), after);
     }
 

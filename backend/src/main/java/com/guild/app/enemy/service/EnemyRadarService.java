@@ -178,13 +178,15 @@ public class EnemyRadarService {
      * Linhas para a DLL (fx=6): "W<TAB>guild" por guild da lista e "X<TAB>nick<TAB>guild<TAB>mapa,x,z<TAB>idade"
      * por inimigo visto nos últimos {@link #GAME_FRESH}. Com withAllies (fx=7), antes vem "A<TAB>guild" por guild
      * aliada (a DLL desenha a barra de HP de quem é dessas guilds); a DLL com fx=6 recusaria a linha "A".
+     * Sem withSightings (quem não vê o Mapa Geral: nem Líder/Admin nem da lista do Admin) vão só as linhas "W", que a
+     * DLL usa para saber quem reportar; os pontos vermelhos ("X") ficam de fora.
      */
-    public String gameLines(boolean withAllies) {
+    public String gameLines(boolean withAllies, boolean withSightings) {
         var out = new StringBuilder();
         if (withAllies) for (String name : allyNames()) out.append("A\t").append(name).append('\n');
         var watched = guildNames();
         for (String name : watched) out.append("W\t").append(name).append('\n');
-        if (watched.isEmpty()) return out.toString();
+        if (watched.isEmpty() || !withSightings) return out.toString();
         Instant now = clock.instant();
         for (Sighting s : sightings.values()) {
             long age = Duration.between(s.at(), now).toSeconds();

@@ -108,11 +108,16 @@ class AllyInfoTest {
         assertFalse(v1.contains("A\t" + allyNick), v1);
         assertFalse(v1.contains("P\t" + boss), v1);
 
-        // Os inimigos vistos pelo aliado também chegam nos pontos vermelhos dos nossos membros.
-        String status = mvc.perform(post("/api/raids/game/status").param("character", memberNick).param("fx", "8")
+        // Os inimigos vistos pelo aliado também chegam nos pontos vermelhos de quem vê o Mapa Geral (aqui o Admin);
+        // o membro comum não recebe os pontos.
+        String status = mvc.perform(post("/api/raids/game/status").param("character", adminNick).param("fx", "8")
                 .contentType(MediaType.TEXT_PLAIN).content(VITALS + "\nL\t25\t0\t0"))
             .andReturn().getResponse().getContentAsString();
         assertTrue(status.contains("X\tJudas\tBetrayed\t25,110,-220\t"), status);
+        String plain = mvc.perform(post("/api/raids/game/status").param("character", memberNick).param("fx", "8")
+                .contentType(MediaType.TEXT_PLAIN).content(VITALS + "\nL\t25\t0\t0"))
+            .andReturn().getResponse().getContentAsString();
+        assertFalse(plain.contains("X\tJudas"), plain);
 
         // Morte do boss: fica como morto.
         ally(allyNick, "L\t25\t100\t200\nD\t77\t" + boss);

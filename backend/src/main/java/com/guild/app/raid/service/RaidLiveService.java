@@ -9,6 +9,7 @@ import com.guild.app.member.repository.MemberRepository;
 import com.guild.app.raid.service.RaidService.RaidView;
 import com.guild.app.websocket.WebSocketPublisher;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -50,6 +51,8 @@ public class RaidLiveService {
     private final WebSocketPublisher ws;
     private final RaidAccessService access;
     private final EnemyRadarService enemies;
+    // Provider: o MapOverviewService depende deste servico.
+    private final ObjectProvider<MapOverviewService> overview;
     Clock clock = Clock.systemUTC();
 
     public record Vitals(int level, int hp, int hpMax, int fp, int fpMax, int sp, int spMax) {}
@@ -251,14 +254,14 @@ public class RaidLiveService {
                     else guildFlags.put(member.getId(), new Flag(report.flag().position(), now));
                 }
                 if (fx < 5) continue;
-                return Optional.of("N\n" + guildLines(now, fx, self, here));
+                return Optional.of("N\n" + guildLines(now, fx, self, here, character));
             }
             live.put(member.getId(), new Live(report.vitals(), report.effects(), report.position(), now));
             dirty.add(raid.id());
             // Oculto: continua enviando a cada 1 s (DLL 1.7.0+ recebe "O"), mas sem raid para mostrar.
             // A DLL 1.6.0 recebe 204 e passa a enviar a cada 10 s.
             boolean hidden = raid.members().stream().anyMatch(m -> m.id().equals(member.getId()) && m.hidden());
-            if (hidden) return withEffects ? Optional.of(fx >= 5 ? OBSERVED + guildLines(now, fx, self, here) : OBSERVED) : Optional.empty();
+            if (hidden) return withEffects ? Optional.of(fx >= 5 ? OBSERVED + guildLines(now, fx, self, here, character) : OBSERVED) : Optional.empty();
             // Oculto não marca o mapa (nem vê a raid); qualquer outro integrante coloca ou tira a própria bandeira.
             if (report.flag() != null) {
                 if (report.flag().position() == null) flags.remove(member.getId());
@@ -269,7 +272,7 @@ public class RaidLiveService {
                 if (report.target().kind() == null) marks.remove(raid.id());
                 else marks.put(raid.id(), new Mark(report.target().kind(), report.target().serial(), now));
             }
-            return Optional.of(fx >= 5 ? render(raid, now, fx) + guildLines(now, fx, self, here) : render(raid, now, fx));
+            return Optional.of(fx >= 5 ? render(raid, now, fx) + guildLines(now, fx, self, here, character) : render(raid, now, fx));
         }
         return Optional.empty();
     }
@@ -278,11 +281,17 @@ public class RaidLiveService {
      * fx=5: "G<TAB>nick<TAB>mapa,x,z<TAB>idade" de cada membro com posição recente (todos, em raid ou não; a DLL
      * pula o próprio) e "B<TAB>nick<TAB>mapa,x,z<TAB>idade" de cada bandeira da guild. fx=6: também as guilds
      * inimigas ("W") e os inimigos vistos ("X"); fx=7: também as guilds aliadas ("A"), ver
-     * {@link EnemyRadarService#gameLines(boolean)}.
+     * {@link EnemyRadarService#gameLines(boolean, boolean)}. Os pontos vermelhos ("X") só para quem vê o Mapa Geral
+     * (Líder/Admin e a lista do Admin, {@link MapOverviewService#canView}); os outros recebem só as guilds ("W").
      */
-    private String guildLines(Instant now, int fx, Long self, Position here) {
-        String out = fx >= 6 ? guildLines(now) + enemies.gameLines(fx >= 7) : guildLines(now);
+    private String guildLines(Instant now, int fx, Long self, Position here, String character) {
+        String out = fx >= 6 ? guildLines(now) + enemies.gameLines(fx >= 7, seesEnemies(character)) : guildLines(now);
         return fx >= 8 ? out + pulseLines(now, self, here) : out;
+    }
+
+    private boolean seesEnemies(String character) {
+        MapOverviewService service = overview.getIfAvailable();
+        return service != null && service.canView(character);
     }
 
     /**
