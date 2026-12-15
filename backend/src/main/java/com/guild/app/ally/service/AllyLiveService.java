@@ -2,8 +2,10 @@ package com.guild.app.ally.service;
 
 import com.guild.app.common.exception.AppException;
 import com.guild.app.enemy.service.EnemyRadarService;
+import com.guild.app.raid.service.MapOverviewService;
 import com.guild.app.raid.service.RaidLiveService;
 import com.guild.app.raid.service.RaidLiveService.Position;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -42,12 +44,22 @@ public class AllyLiveService {
     private final EnemyRadarService enemies;
     private final PbLiveService pbs;
     private final MapOverviewViewerService viewers;
+    /** Líder/Admin também abrem o Mapa Geral pela allyinfo (o MapOverviewService usa este serviço: lazy, sem ciclo). */
+    private final ObjectProvider<MapOverviewService> overview;
     Clock clock = Clock.systemUTC();
 
-    public AllyLiveService(EnemyRadarService enemies, PbLiveService pbs, MapOverviewViewerService viewers) {
+    public AllyLiveService(EnemyRadarService enemies, PbLiveService pbs, MapOverviewViewerService viewers,
+                           ObjectProvider<MapOverviewService> overview) {
         this.enemies = enemies;
         this.pbs = pbs;
         this.viewers = viewers;
+        this.overview = overview;
+    }
+
+    /** Mesma regra do Mapa Geral: Líder/Admin sempre e a lista do Admin. */
+    private boolean canView(String character) {
+        MapOverviewService service = overview.getIfAvailable();
+        return service != null ? service.canView(character) : viewers.isViewer(character);
     }
 
     private record Ally(String nick, String guild, Position position, Instant at) {}
@@ -94,7 +106,7 @@ public class AllyLiveService {
             enemies.reportFromAlly(reporter, new EnemyRadarService.Spot(here.map(), here.x(), here.z()), seen);
         }
 
-        var out = new StringBuilder("V\t").append(viewers.isViewer(character) ? 1 : 0).append('\n');
+        var out = new StringBuilder("V\t").append(canView(character) ? 1 : 0).append('\n');
         for (String name : enemies.guildNames()) out.append("W\t").append(name).append('\n');
         for (String name : pbs.sortedBossNames()) out.append("K\t").append(name).append('\n');
         return out.toString();

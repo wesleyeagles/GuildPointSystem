@@ -93,6 +93,9 @@ class AllyInfoTest {
         String reply = ally(allyNick, "N\tEnergy\nL\t25\t100\t200\nX\tJudas\tBetrayed\t110\t-220\nH\t77\t150\t250\t42\t" + boss
             + "\nZ\tlinha\tnova\n");
         assertTrue(reply.startsWith("V\t0\n"), reply);
+        // Nosso Admin com a allyinfo: abre o Mapa Geral sem estar na lista.
+        assertTrue(ally(adminNick, "L\t1\t0\t0").startsWith("V\t1\n"));
+        assertTrue(ally(memberNick, "L\t1\t0\t0").startsWith("V\t0\n"));
         assertTrue(reply.contains("W\tBetrayed\n"), reply);
         assertTrue(reply.contains("K\t" + boss + "\n"), reply);
 
