@@ -60,13 +60,21 @@ public class PbStatusService {
     }
 
     // ---- leitura pelas DLLs (15/12/2026: a Cerberus barra o IP do servidor, HTTP 403 em /kbase/pb/) ----
-    // Enquanto alguem olha os PBs, o site escolhe um personagem por vez (no maximo 1 por segundo, o mesmo so depois
-    // de 30 s) entre as DLLs que perguntam ao site (shout da Cerberus a cada 5 s, status da allyinfo a cada 2 s):
+    // So enquanto alguem esta com o World Map (Mapa Geral) aberto, o site escolhe um personagem por vez (no maximo
+    // 1 por segundo NO TOTAL, quantos estiverem olhando; o mesmo so depois de 30 s) entre as DLLs que perguntam ao site (shout da Cerberus a cada 5 s, status da allyinfo a cada 2 s):
     // a resposta leva o cabecalho {@link #RELAY_HEADER}, a DLL le a kbase do PC dela e manda a pagina (acceptRelay).
     public static final String RELAY_HEADER = "X-Cerberus-Kbase";
     static final Duration RELAY_GAP = Duration.ofSeconds(1), RELAY_SAME = Duration.ofSeconds(30), RELAY_POST = Duration.ofSeconds(30);
     static final int MAX_PAGE = 1024 * 1024;
+    /** O World Map pergunta a cada 250 ms: fechou, para de pedir em 3 s. */
+    static final Duration WORLD_MAP_OPEN = Duration.ofSeconds(3);
+    private volatile Instant worldMapUntil = Instant.EPOCH;
     private Instant lastRelay = Instant.EPOCH;
+
+    /** Alguem esta com o World Map aberto agora (BossHpService.forGame). */
+    public void worldMapOpen() {
+        worldMapUntil = clock.instant().plus(WORLD_MAP_OPEN);
+    }
     private final Map<String, Instant> relayedAt = new ConcurrentHashMap<>();
 
     /**
@@ -75,7 +83,7 @@ public class PbStatusService {
      */
     public boolean claimRelay(String character, boolean member) {
         Instant now = clock.instant();
-        if (!now.isBefore(wantedUntil) || character == null || character.isBlank() || character.length() > 32) return false;
+        if (!now.isBefore(worldMapUntil) || character == null || character.isBlank() || character.length() > 32) return false;
         String key = character.strip().toLowerCase(java.util.Locale.ROOT);
         synchronized (relayedAt) {
             if (Duration.between(lastRelay, now).compareTo(RELAY_GAP) < 0) return false;

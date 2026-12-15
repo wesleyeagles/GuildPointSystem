@@ -78,6 +78,8 @@ class PbStatusTest {
         snapshot.set(target, new PbStatusService.Snapshot(0, Instant.EPOCH, List.of(), ""));
         var wanted = PbStatusService.class.getDeclaredField("wantedUntil"); wanted.setAccessible(true);
         wanted.set(target, Instant.EPOCH);
+        var map = PbStatusService.class.getDeclaredField("worldMapUntil"); map.setAccessible(true);
+        map.set(target, Instant.EPOCH);
         var last = PbStatusService.class.getDeclaredField("lastRelay"); last.setAccessible(true);
         last.set(target, Instant.EPOCH);
         var relayed = PbStatusService.class.getDeclaredField("relayedAt"); relayed.setAccessible(true);
@@ -201,15 +203,21 @@ class PbStatusTest {
         at.accept(0);
         assertFalse(service.claimRelay(character, true), "ninguem olhando os PBs: ninguem le");
         when(source.page()).thenReturn(Optional.empty());
-        service.kbase(null);  // alguem abriu o painel
+        service.kbase(null);  // janela de PBs (Ctrl+Shift+J) aberta: nao pede leitura a ninguem
+        assertFalse(service.claimRelay(character, true), "so o World Map faz as DLLs lerem");
+        service.worldMapOpen();
+        service.worldMapOpen();  // varios com o World Map aberto: continua 1 leitura por segundo no total
         assertTrue(service.claimRelay(character, true));
         assertFalse(service.claimRelay("AliadoX", false), "no maximo 1 por segundo");
         at.accept(1);
         assertTrue(service.claimRelay("AliadoX", false), "allyinfo tambem le, sem conta");
         at.accept(2);
+        service.worldMapOpen();
         assertFalse(service.claimRelay(character, true), "o mesmo so depois de 30 s");
         assertFalse(service.claimRelay("NaoMembro", true), "Cerberus: so membro aprovado");
         at.accept(31);
+        assertFalse(service.claimRelay(character, true), "World Map fechado ha mais de 3 s: para");
+        service.worldMapOpen();
         assertTrue(service.claimRelay(character, true));
         // So quem foi escolhido manda a pagina; ela vira a lista.
         assertFalse(service.acceptRelay("Ninguem", REAL));

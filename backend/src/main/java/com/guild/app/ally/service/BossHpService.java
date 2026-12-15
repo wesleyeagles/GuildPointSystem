@@ -105,6 +105,7 @@ public class BossHpService {
     public String forGame(String character, Long since) {
         if (!overview.canView(character)) throw new AppException("Sem acesso ao Mapa Geral.", HttpStatus.FORBIDDEN);
         long now = clock.millis();
+        kbase.worldMapOpen();  // so com o World Map aberto as DLLs leem a kbase (1 por segundo no total)
         var out = new StringBuilder(kbase.kbase(since));
         for (Boss b : bosses.values()) {
             if (expired(b, now)) continue;
