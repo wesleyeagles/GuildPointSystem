@@ -15,4 +15,12 @@ public class PbStatusController {
     public String status(@RequestParam(required = false) String character, @RequestParam(required = false) Long since) {
         return service.forGame(character, since);
     }
+
+    /** Pagina da kbase lida pela DLL que o site escolheu (cabecalho X-Cerberus-Kbase): 204 = usada, 409 = nao. */
+    @PostMapping(value = "/page", consumes = "text/plain")
+    public org.springframework.http.ResponseEntity<Void> page(@RequestParam(required = false) String character,
+                                                              @RequestBody(required = false) String html) {
+        return service.acceptRelay(character, html) ? org.springframework.http.ResponseEntity.noContent().build()
+            : org.springframework.http.ResponseEntity.status(409).build();
+    }
 }

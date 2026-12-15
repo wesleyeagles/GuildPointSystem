@@ -34,6 +34,7 @@ public class ShoutController {
     private final DllDisplaySettingsService display;
     private final DllReleaseService dllReleases;
     private final GameLanguage language;
+    private final com.guild.app.pbstatus.PbStatusService pbStatus;
 
     /**
      * "id&lt;TAB&gt;autor&lt;TAB&gt;mensagem"; 204 = nenhum shout ativo para este personagem. Toda DLL no mundo
@@ -52,6 +53,8 @@ public class ShoutController {
         headers.set(MARKER_ARROW_HEADER, Integer.toString(arrows.marker()));
         headers.set(MARKER_COLOR_HEADER, arrows.markerColor());
         if (character != null && !character.isBlank()) headers.set(GameLanguage.HEADER, language.code(character));
+        // Kbase dos PBs: este membro le a pagina do PC dele e manda (DLL 1.86.0+; as antigas ignoram).
+        if (pbStatus.claimRelay(character, true)) headers.set(com.guild.app.pbstatus.PbStatusService.RELAY_HEADER, "1");
         return service.forGame(character)
             .map(s -> ResponseEntity.ok().headers(headers).body(s.id() + "\t" + s.author() + "\t" + s.message() + "\n"))
             .orElseGet(() -> ResponseEntity.noContent().headers(headers).build());

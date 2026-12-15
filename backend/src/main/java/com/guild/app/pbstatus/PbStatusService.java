@@ -53,13 +53,56 @@ public class PbStatusService {
         if (clock.instant().isBefore(wantedUntil)) refresh();
     }
 
-    /** Uma leitura da kbase; false = falhou (fica a lista anterior). */
+    /** Uma leitura da kbase pelo servidor; false = falhou (fica a lista anterior). */
     synchronized boolean refresh() {
         var html = source.page();
-        if (html.isEmpty()) return false;
+        return html.isPresent() && apply(html.get());
+    }
+
+    // ---- leitura pelas DLLs (15/12/2026: a Cerberus barra o IP do servidor, HTTP 403 em /kbase/pb/) ----
+    // Enquanto alguem olha os PBs, o site escolhe um personagem por vez (no maximo 1 por segundo, o mesmo so depois
+    // de 30 s) entre as DLLs que perguntam ao site (shout da Cerberus a cada 5 s, status da allyinfo a cada 2 s):
+    // a resposta leva o cabecalho {@link #RELAY_HEADER}, a DLL le a kbase do PC dela e manda a pagina (acceptRelay).
+    public static final String RELAY_HEADER = "X-Cerberus-Kbase";
+    static final Duration RELAY_GAP = Duration.ofSeconds(1), RELAY_SAME = Duration.ofSeconds(30), RELAY_POST = Duration.ofSeconds(30);
+    static final int MAX_PAGE = 1024 * 1024;
+    private Instant lastRelay = Instant.EPOCH;
+    private final Map<String, Instant> relayedAt = new ConcurrentHashMap<>();
+
+    /**
+     * Este personagem le a kbase agora? member = DLL da Cerberus (so membro aprovado); senao, a allyinfo (sem conta,
+     * qualquer nome do jogo).
+     */
+    public boolean claimRelay(String character, boolean member) {
+        Instant now = clock.instant();
+        if (!now.isBefore(wantedUntil) || character == null || character.isBlank() || character.length() > 32) return false;
+        String key = character.strip().toLowerCase(java.util.Locale.ROOT);
+        synchronized (relayedAt) {
+            if (Duration.between(lastRelay, now).compareTo(RELAY_GAP) < 0) return false;
+            Instant last = relayedAt.get(key);
+            if (last != null && Duration.between(last, now).compareTo(RELAY_SAME) < 0) return false;
+            if (member && !approved(character)) return false;
+            if (relayedAt.size() > 5000) relayedAt.clear();
+            lastRelay = now;
+            relayedAt.put(key, now);
+            return true;
+        }
+    }
+
+    /** Pagina da kbase lida por uma DLL escolhida ha pouco; false = nao foi pedida a ela ou a pagina nao serve. */
+    public boolean acceptRelay(String character, String html) {
+        if (character == null || html == null || html.isEmpty() || html.length() > MAX_PAGE) return false;
+        Instant asked = relayedAt.get(character.strip().toLowerCase(java.util.Locale.ROOT));
+        if (asked == null || Duration.between(asked, clock.instant()).compareTo(RELAY_POST) > 0) return false;
+        synchronized (this) {
+            return apply(html);
+        }
+    }
+
+    private boolean apply(String html) {
         List<PbStatusPage.Boss> bosses;
         try {
-            bosses = PbStatusPage.dedupe(PbStatusPage.parse(html.get()));
+            bosses = PbStatusPage.dedupe(PbStatusPage.parse(html));
         } catch (RuntimeException e) {
             log.warn("Status de PB da kbase: pagina ilegivel: {}", e.getMessage());
             return false;

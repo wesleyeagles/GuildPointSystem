@@ -25,7 +25,9 @@ import java.util.Optional;
 @Slf4j
 @Component
 public class CerberusPbStatusClient implements PbStatusSource {
-    static final Duration ERROR_PAUSE = Duration.ofSeconds(30);
+    // 10 min: desde 15/12/2026 a Cerberus barra o IP do servidor (403); quem le sao as DLLs (PbStatusService.claimRelay).
+    // Tenta de novo de vez em quando, caso liberem.
+    static final Duration ERROR_PAUSE = Duration.ofMinutes(10);
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 
     private final String base, server;

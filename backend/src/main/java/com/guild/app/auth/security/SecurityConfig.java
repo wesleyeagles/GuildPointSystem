@@ -102,6 +102,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/members/game/roster").permitAll()
                         // Status dos PBs da kbase no painel da DLL: so personagem de membro aprovado.
                         .requestMatchers(HttpMethod.GET, "/api/pb-status/game").permitAll()
+                        // Pagina da kbase lida pela DLL escolhida (a Cerberus barra o IP do servidor)
+                        .requestMatchers(HttpMethod.POST, "/api/pb-status/game/page").permitAll()
                         // Card de evento no jogo pela DLL: so responde/resgata para personagem de membro aprovado.
                         .requestMatchers(HttpMethod.GET, "/api/events/game").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/events/game/*/claim").permitAll()

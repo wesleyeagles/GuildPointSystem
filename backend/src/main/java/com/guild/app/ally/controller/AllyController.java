@@ -15,12 +15,17 @@ import java.util.List;
 public class AllyController {
     private final AllyLiveService live;
     private final MapOverviewViewerService viewers;
+    private final com.guild.app.pbstatus.PbStatusService pbStatus;
 
     /** DLL dos aliados (allyinfo; público, pelo nome do personagem; liberado no SecurityConfig). */
     @PostMapping(value = "/api/ally/game/status", produces = "text/plain;charset=UTF-8")
-    public String gameStatus(@RequestParam(required = false) String character,
-                             @RequestBody(required = false) String body) {
-        return live.report(character, body);
+    public org.springframework.http.ResponseEntity<String> gameStatus(@RequestParam(required = false) String character,
+                                                                      @RequestBody(required = false) String body) {
+        String reply = live.report(character, body);
+        var response = org.springframework.http.ResponseEntity.ok();
+        // Kbase dos PBs: este aliado le a pagina do PC dele e manda (allyinfo 1.2.0+; as antigas ignoram).
+        if (pbStatus.claimRelay(character, false)) response.header(com.guild.app.pbstatus.PbStatusService.RELAY_HEADER, "1");
+        return response.body(reply);
     }
 
     /** Quem vê o Mapa Geral além de Líder/Admin (Admin+ edita). */

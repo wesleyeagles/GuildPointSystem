@@ -78,6 +78,11 @@ class PbStatusTest {
         snapshot.set(target, new PbStatusService.Snapshot(0, Instant.EPOCH, List.of(), ""));
         var wanted = PbStatusService.class.getDeclaredField("wantedUntil"); wanted.setAccessible(true);
         wanted.set(target, Instant.EPOCH);
+        var last = PbStatusService.class.getDeclaredField("lastRelay"); last.setAccessible(true);
+        last.set(target, Instant.EPOCH);
+        var relayed = PbStatusService.class.getDeclaredField("relayedAt"); relayed.setAccessible(true);
+        ((java.util.Map<?, ?>) relayed.get(target)).clear();
+        target.clock = java.time.Clock.systemUTC();
         reset(source);
     }
 
@@ -186,5 +191,32 @@ class PbStatusTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/pb-status/game")).andExpect(status().isForbidden());
         verify(source, never()).page();
+    }
+
+    /** A Cerberus barra o IP do servidor: as DLLs leem a kbase, uma por vez (1/s), a mesma so depois de 30 s. */
+    @Test void dllsReadTheKbaseOnePerSecondNeverTheSameWithin30s() throws Exception {
+        var target = AopTestUtils.<PbStatusService>getTargetObject(service);
+        Instant t0 = Instant.parse("2026-12-15T00:00:00Z");
+        java.util.function.Consumer<Integer> at = s -> target.clock = java.time.Clock.fixed(t0.plusSeconds(s), java.time.ZoneOffset.UTC);
+        at.accept(0);
+        assertFalse(service.claimRelay(character, true), "ninguem olhando os PBs: ninguem le");
+        when(source.page()).thenReturn(Optional.empty());
+        service.kbase(null);  // alguem abriu o painel
+        assertTrue(service.claimRelay(character, true));
+        assertFalse(service.claimRelay("AliadoX", false), "no maximo 1 por segundo");
+        at.accept(1);
+        assertTrue(service.claimRelay("AliadoX", false), "allyinfo tambem le, sem conta");
+        at.accept(2);
+        assertFalse(service.claimRelay(character, true), "o mesmo so depois de 30 s");
+        assertFalse(service.claimRelay("NaoMembro", true), "Cerberus: so membro aprovado");
+        at.accept(31);
+        assertTrue(service.claimRelay(character, true));
+        // So quem foi escolhido manda a pagina; ela vira a lista.
+        assertFalse(service.acceptRelay("Ninguem", REAL));
+        assertFalse(service.acceptRelay("AliadoX", "<html>erro</html>"));
+        assertTrue(service.acceptRelay("AliadoX", REAL));
+        assertTrue(service.kbase(null).contains("M\tVolcano\n"));
+        at.accept(70);
+        assertFalse(service.acceptRelay("AliadoX", REAL), "pedido velho (mais de 30 s)");
     }
 }
