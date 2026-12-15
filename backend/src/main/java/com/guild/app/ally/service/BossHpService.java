@@ -31,11 +31,15 @@ import java.util.regex.Pattern;
 @Service
 public class BossHpService {
     static final long ALIVE_KEEP_MS = 60_000, DEAD_KEEP_MS = 5 * 60_000, PRIMARY_MS = 1000, STALE_ALIVE_MS = 10_000;
+    /** Leitura de quem esta com o boss selecionado vale mais que a dos outros por esse tempo (o jogo so atualiza a vida do alvo). */
+    static final long TARGET_FRESH_MS = 2000;
+    /** "Morto" com o boss lido vivo acima de 10% ha menos que isso e suspeito (DLL 1.86.2 e anteriores: vida 0 = morto). */
+    static final long DEATH_CHECK_MS = 3000;
     static final int FAST_MS = 250, SLOW_MS = 1500, MAX_LINES = 60, MAX_BOSSES = 500;
     private static final Pattern CODE = Pattern.compile("[0-9A-Fa-f]{1,8}");
 
     record Boss(String code, int serial, int map, int x, int z, long hp, long maxHp, boolean dead, long at, long diedAt,
-                String name, String primary, long primaryAt) {}
+                String name, String primary, long primaryAt, long targetAt) {}
 
     private final Map<String, Boss> bosses = new ConcurrentHashMap<>();
     private final MapOverviewService overview;
@@ -65,7 +69,8 @@ public class BossHpService {
     /** true = este personagem é quem manda rápido para este boss. */
     private boolean accept(String line, String reporter, long now) {
         String[] f = line.split("\t", -1);
-        if (f.length != 10 || !f[0].equals("R") || !CODE.matcher(f[1]).matches()) return false;
+        // 11a coluna (Cerberus 1.86.3 / allyinfo 1.2.3): 1 = quem mandou esta com o boss selecionado.
+        if ((f.length != 10 && f.length != 11) || !f[0].equals("R") || !CODE.matcher(f[1]).matches()) return false;
         int serial, map, x, z;
         long hp, maxHp;
         try {
@@ -82,6 +87,7 @@ public class BossHpService {
         if (maxHp <= 0 || maxHp > 2_000_000_000L || hp < 0 || hp > maxHp) return false;
         if (!f[8].equals("0") && !f[8].equals("1")) return false;
         boolean dead = f[8].equals("1");
+        boolean targeted = f.length == 11 && f[10].equals("1");
         String name = f[9].length() > 40 || !f[9].chars().allMatch(c -> c >= 0x20 && c < 0x7F) ? "" : f[9];
         String code = f[1].toUpperCase();
         String key = code + ":" + map;
@@ -91,12 +97,23 @@ public class BossHpService {
             boolean same = old != null && old.serial() == serial;
             // Leitura atrasada de "vivo" logo depois da morte (outro cliente ainda não viu cair): fica a morte.
             if (same && old.dead() && !dead && now - old.diedAt() < STALE_ALIVE_MS) return old;
+            // "Morto" de DLL antiga (10 colunas: vida 0 = morto, mesmo sem ver a vida) com o boss bem vivo ha pouco: ignora.
+            if (same && dead && f.length == 10 && !old.dead() && old.hp() * 10 > old.maxHp() && now - old.at() < DEATH_CHECK_MS) return old;
+            // Vida de quem nao esta com o boss selecionado pode estar parada: vale a de quem esta, enquanto chega.
+            boolean targetFresh = same && !old.dead() && now - old.targetAt() < TARGET_FRESH_MS;
+            if (targetFresh && !targeted && !dead) {
+                if (old.primary().equals(reporter)) primary[0] = true;
+                return old;
+            }
             String owner = old == null ? reporter : old.primary();
             long ownerAt = old == null ? now : old.primaryAt();
-            if (owner.equals(reporter) || now - ownerAt > PRIMARY_MS) { owner = reporter; ownerAt = now; primary[0] = true; }
+            if (owner.equals(reporter) || now - ownerAt > PRIMARY_MS || (targeted && !targetFresh)) {
+                owner = reporter; ownerAt = now; primary[0] = true;
+            }
             long diedAt = dead ? (same && old.dead() ? old.diedAt() : now) : 0;
             return new Boss(code, serial, map, x, z, dead ? 0 : hp, maxHp, dead, now, diedAt,
-                    name.isEmpty() && old != null ? old.name() : name, owner, ownerAt);
+                    name.isEmpty() && old != null ? old.name() : name, owner, ownerAt,
+                    targeted ? now : same ? old.targetAt() : 0);
         });
         return primary[0];
     }

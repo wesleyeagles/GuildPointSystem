@@ -80,9 +80,9 @@ class BossHpTest {
     }
 
     @Test void deathZeroesTheBarAndLateAliveIsIgnored() throws Exception {
-        hp.report("A", line(9, 500, 3100, false));
+        hp.report("A", line(9, 300, 3100, false));
         hp.report("A", line(9, 0, 3100, true));
-        hp.report("B", line(9, 400, 3100, false));  // cliente atrasado
+        hp.report("B", line(9, 250, 3100, false));  // cliente atrasado
         String[] f = row(live(adminNick)).orElseThrow().split("\t", -1);
         assertEquals("0", f[6]);
         assertEquals("1", f[8]);
@@ -90,6 +90,27 @@ class BossHpTest {
         hp.report("A", line(10, 3100, 3100, false));
         f = row(live(adminNick)).orElseThrow().split("\t", -1);
         assertEquals(List.of("10", "3100", "0"), List.of(f[2], f[6], f[8]));
+    }
+
+    @Test void falseDeathFromOldDllIsIgnoredWhileBossIsWellAlive() throws Exception {
+        hp.report("A", line(11, 2600, 3100, false) + "\t1");
+        hp.report("B", line(11, 0, 3100, true));  // DLL 1.86.2: sem o boss selecionado, leu vida 0
+        String[] f = row(live(adminNick)).orElseThrow().split("\t", -1);
+        assertEquals(List.of("2600", "0"), List.of(f[6], f[8]));
+        // A DLL nova so manda morto pelo bit do jogo: vale.
+        hp.report("C", line(11, 0, 3100, true) + "\t0");
+        f = row(live(adminNick)).orElseThrow().split("\t", -1);
+        assertEquals("1", f[8]);
+    }
+
+    @Test void targetedReaderWinsOverStaleReaders() throws Exception {
+        hp.report("Parado", line(12, 3100, 3100, false) + "\t0");
+        assertEquals("I\t250\n", hp.report("Mirando", line(12, 2500, 3100, false) + "\t1"));
+        // Quem nao esta com o boss selecionado (vida parada em 100%) nao sobrescreve, nem vira o rapido.
+        assertEquals("I\t1500\n", hp.report("Parado", line(12, 3100, 3100, false) + "\t0"));
+        String[] f = row(live(adminNick)).orElseThrow().split("\t", -1);
+        assertEquals("2500", f[6]);
+        assertEquals("I\t250\n", hp.report("Mirando", line(12, 2400, 3100, false) + "\t1"));
     }
 
     @Test void badLinesAreIgnored() throws Exception {
