@@ -11,17 +11,45 @@ const state = vi.hoisted(() => ({
       { nick: 'Judas', guild: 'Betrayed', map: 'Crag Mind Field', region: 'Portal', seenBy: 'Scout', ageSeconds: 4 },
       { nick: 'MaterWelon', guild: 'Betrayed', map: null, region: null, seenBy: 'Scout', ageSeconds: 130 },
     ],
+    highlights: [{ id: 3, nick: 'judas', icon: 1 as const, createdAt: '2026-12-17T20:00:00Z' }],
   },
   add: vi.fn(),
   remove: vi.fn(),
+  addHighlight: vi.fn(),
+  removeHighlight: vi.fn(),
 }))
 vi.mock('@/Domain/EnemyRadar/hooks/useEnemyRadar', () => ({
   useEnemyRadar: () => ({ data: state.data }),
   useAddEnemyGuild: () => ({ mutate: state.add, isPending: false }),
   useRemoveEnemyGuild: () => ({ mutate: state.remove, isPending: false }),
+  useAddEnemyHighlight: () => ({ mutate: state.addHighlight, isPending: false }),
+  useRemoveEnemyHighlight: () => ({ mutate: state.removeHighlight, isPending: false }),
+  ENEMY_HIGHLIGHT_ICONS: [
+    { value: 1, label: 'Coroa', symbol: '👑' },
+    { value: 2, label: 'Caveira', symbol: '💀' },
+    { value: 3, label: 'Estrela', symbol: '⭐' },
+    { value: 4, label: 'X', symbol: '✖' },
+  ],
 }))
 vi.mock('@/Shared/ui/components/AppToast/AppToast', () => ({ useAppToast: () => ({ showToast: vi.fn() }) }))
-beforeEach(() => { state.data.canConfigure = true; state.add.mockClear(); state.remove.mockClear() })
+beforeEach(() => {
+  state.data.canConfigure = true
+  state.add.mockClear(); state.remove.mockClear(); state.addHighlight.mockClear(); state.removeHighlight.mockClear()
+})
+
+it('highlights an enemy by nick with the chosen icon, from the form or the seen list', () => {
+  render(<EnemyRadarSettings />)
+  fireEvent.change(screen.getByLabelText('Nick do inimigo em destaque'), { target: { value: 'Mater Welon' } })
+  fireEvent.change(screen.getByLabelText('Ícone do destaque'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Destacar' }))
+  expect(state.addHighlight).toHaveBeenCalledWith({ nick: 'MaterWelon', icon: 2 }, expect.anything())
+  // Judas ja esta em destaque (sem diferenca de maiusculas): so MaterWelon tem a coroa na lista de vistos.
+  expect(screen.queryByTitle('Destacar Judas com coroa')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByTitle('Destacar MaterWelon com coroa'))
+  expect(state.addHighlight).toHaveBeenLastCalledWith({ nick: 'MaterWelon', icon: 1 }, expect.anything())
+  fireEvent.click(screen.getByTitle('Tirar judas do destaque'))
+  expect(state.removeHighlight).toHaveBeenCalledWith(3, expect.anything())
+})
 
 it('lists who was seen, with the map label and age', () => {
   render(<EnemyRadarSettings />)

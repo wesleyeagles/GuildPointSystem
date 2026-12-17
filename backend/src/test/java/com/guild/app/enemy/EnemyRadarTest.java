@@ -44,6 +44,7 @@ class EnemyRadarTest {
 
     @BeforeEach void setup() {
         jdbc.update("DELETE FROM enemy_guild");
+        jdbc.update("DELETE FROM enemy_highlight");
         adminNick = nick("Adm");
         adminId = member(adminNick, "ADMINISTRADOR");
         scoutNick = nick("Scout");
@@ -55,6 +56,7 @@ class EnemyRadarTest {
         // Tirar pela tela apaga também os inimigos vistos, que ficam só em memória.
         for (var g : radar.view(as(adminId)).guilds()) radar.remove(g.id(), as(adminId));
         jdbc.update("DELETE FROM enemy_guild");
+        for (var h : radar.view(as(adminId)).highlights()) radar.removeHighlight(h.id(), as(adminId));
         for (long id : created) {
             jdbc.update("DELETE FROM audit_log WHERE actor_id=? OR target_id=?", id, id);
             jdbc.update("DELETE FROM member WHERE id=?", id);
@@ -175,6 +177,24 @@ class EnemyRadarTest {
         mvc.perform(post("/api/raids/game/status").param("character", scoutNick).param("fx", "6")
                 .contentType(MediaType.TEXT_PLAIN).content(VITALS + "\nL\t3\t0\t0\nX\tJudas\tBetrayed\t1\t1\t-5"))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test void highlightedEnemiesGoOnlyToTheNewOverview() throws Exception {
+        assertThrows(AppException.class, () -> radar.addHighlight(new EnemyRadarService.NewHighlight("Chefe", 1), as(scoutId)));
+        assertThrows(AppException.class, () -> radar.addHighlight(new EnemyRadarService.NewHighlight("Chefe", 9), as(adminId)));
+        assertThrows(AppException.class, () -> radar.addHighlight(new EnemyRadarService.NewHighlight("com espaco", 1), as(adminId)));
+        radar.addHighlight(new EnemyRadarService.NewHighlight(" Chefe ", 1), as(adminId));
+        // Mesmo nick (sem diferença de maiúsculas) troca o ícone em vez de duplicar.
+        var view = radar.addHighlight(new EnemyRadarService.NewHighlight("chefe", 2), as(adminId));
+        assertEquals(1, view.highlights().size());
+        assertEquals(List.of("chefe", "2"), List.of(view.highlights().getFirst().nick(), String.valueOf(view.highlights().getFirst().icon())));
+        assertEquals(1, radar.view(as(scoutId)).highlights().size(), "todo membro vê a lista");
+        String v3 = mvc.perform(get("/api/raids/game/overview").param("character", adminNick).param("v", "3"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(v3.contains("K\tchefe\t2\n"), v3);
+        String v2 = mvc.perform(get("/api/raids/game/overview").param("character", adminNick).param("v", "2"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertFalse(v2.contains("K\t"), "DLL antiga recusaria a linha K");
     }
 
     @Test void malformedEnemyLinesAreRejected() throws Exception {

@@ -53,6 +53,7 @@ public class MapOverviewService {
         });
         out.append(live.guildOverviewLines()).append(enemies.overviewLines());
         if (version >= 2) out.append(allies.overviewLines()).append(pbs.overviewLines());
+        if (version >= 3) out.append(enemies.highlightLines());  // inimigos em destaque (DLL 1.89.0 / allyinfo 1.3.0)
         return Optional.of(out.toString());
     }
 

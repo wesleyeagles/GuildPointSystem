@@ -123,9 +123,14 @@ public class BossHpService {
 
     /** Para quem vê o Mapa Geral; 403 se não pode. */
     public String forGame(String character, Long since) {
+        return forGame(character, since, false);
+    }
+
+    /** pinsOnly: so os PBs fixados na tela pedem (DLL 1.89.0); nao conta como World Map aberto, a kbase nao e lida por isso. */
+    public String forGame(String character, Long since, boolean pinsOnly) {
         if (!overview.canView(character)) throw new AppException("Sem acesso ao Mapa Geral.", HttpStatus.FORBIDDEN);
         long now = clock.millis();
-        kbase.worldMapOpen();  // so com o World Map aberto as DLLs leem a kbase (1 por segundo no total)
+        if (!pinsOnly) kbase.worldMapOpen();  // so com o World Map aberto as DLLs leem a kbase (1 por segundo no total)
         var out = new StringBuilder(kbase.kbase(since));
         for (Boss b : bosses.values()) {
             if (expired(b, now)) continue;

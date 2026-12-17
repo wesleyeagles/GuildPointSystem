@@ -23,10 +23,29 @@ export interface EnemySighting {
   ageSeconds: number
 }
 
+/** Ícone em cima do ponto do inimigo no Mapa Geral e no mapa do jogo (DLL 1.89.0+). */
+export type EnemyHighlightIcon = 1 | 2 | 3 | 4
+
+export const ENEMY_HIGHLIGHT_ICONS: { value: EnemyHighlightIcon; label: string; symbol: string }[] = [
+  { value: 1, label: 'Coroa', symbol: '👑' },
+  { value: 2, label: 'Caveira', symbol: '💀' },
+  { value: 3, label: 'Estrela', symbol: '⭐' },
+  { value: 4, label: 'X', symbol: '✖' },
+]
+
+/** Inimigo em destaque pelo nick: o ponto dele fica por cima dos outros, com o ícone em cima. */
+export interface EnemyHighlight {
+  id: number
+  nick: string
+  icon: EnemyHighlightIcon
+  createdAt: string
+}
+
 export interface EnemyRadarView {
   canConfigure: boolean
   guilds: EnemyGuild[]
   sightings: EnemySighting[]
+  highlights?: EnemyHighlight[]
 }
 
 export function useEnemyRadar() {
@@ -51,6 +70,24 @@ export function useAddAllyGuild() {
   return useMutation({
     mutationFn: (name: string) =>
       apiClient<EnemyRadarView>('/enemy-radar/guilds', { method: 'POST', body: { name, ally: true } }),
+    onSuccess: (data) => queryClient.setQueryData(enemyRadarKeys.all, data),
+  })
+}
+
+/** Mesmo nick de novo (sem diferença de maiúsculas) só troca o ícone. */
+export function useAddEnemyHighlight() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { nick: string; icon: EnemyHighlightIcon }) =>
+      apiClient<EnemyRadarView>('/enemy-radar/highlights', { method: 'POST', body }),
+    onSuccess: (data) => queryClient.setQueryData(enemyRadarKeys.all, data),
+  })
+}
+
+export function useRemoveEnemyHighlight() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => apiClient<EnemyRadarView>(`/enemy-radar/highlights/${id}`, { method: 'DELETE' }),
     onSuccess: (data) => queryClient.setQueryData(enemyRadarKeys.all, data),
   })
 }

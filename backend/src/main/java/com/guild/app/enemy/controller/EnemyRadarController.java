@@ -3,6 +3,7 @@ package com.guild.app.enemy.controller;
 import com.guild.app.common.security.SecurityUtils;
 import com.guild.app.enemy.service.EnemyRadarService;
 import com.guild.app.enemy.service.EnemyRadarService.NewGuild;
+import com.guild.app.enemy.service.EnemyRadarService.NewHighlight;
 import com.guild.app.enemy.service.EnemyRadarService.View;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,4 +30,13 @@ public class EnemyRadarController {
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/guilds/{id}")
     public View remove(@PathVariable long id) { return service.remove(id, SecurityUtils.currentMember()); }
+
+    /** Inimigo em destaque pelo nick (ícone em cima do ponto); o mesmo nick de novo troca o ícone. */
+    @PreAuthorize("isAuthenticated()")
+    @PostMapping("/highlights")
+    public View addHighlight(@RequestBody NewHighlight body) { return service.addHighlight(body, SecurityUtils.currentMember()); }
+
+    @PreAuthorize("isAuthenticated()")
+    @DeleteMapping("/highlights/{id}")
+    public View removeHighlight(@PathVariable long id) { return service.removeHighlight(id, SecurityUtils.currentMember()); }
 }

@@ -158,7 +158,7 @@ public class RaidController {
     @GetMapping(value = "/game/overview", produces = "text/plain;charset=UTF-8")
     public ResponseEntity<String> gameOverview(@RequestParam(required = false) String character,
                                                @RequestParam(defaultValue = "1") int v) {
-        // v=2 (DLL 1.84.0+ e allyinfo): também os aliados ("A") e a vida dos PBs ("P").
+        // v=2 (DLL 1.84.0+ e allyinfo): também os aliados ("A") e a vida dos PBs ("P"); v=3 (1.89.0): os destaques ("K").
         return overview.forGame(character, v).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.status(403).build());
     }
 }

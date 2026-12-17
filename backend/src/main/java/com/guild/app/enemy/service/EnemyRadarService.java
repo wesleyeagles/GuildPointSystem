@@ -72,7 +72,12 @@ public class EnemyRadarService {
     public record EnemyGuild(long id, String name, Instant createdAt, boolean ally) {}
     /** Para o site: onde = mapa/região de quem viu (último envio de local da DLL dele). */
     public record SightingView(String nick, String guild, String map, String region, String seenBy, long ageSeconds) {}
-    public record View(boolean canConfigure, List<EnemyGuild> guilds, List<SightingView> sightings) {}
+    /** Inimigo em destaque: ícone em cima do ponto dele no Mapa Geral e no mapa do jogo (1 coroa, 2 caveira, 3 estrela, 4 X). */
+    public record Highlight(long id, String nick, int icon, Instant createdAt) {}
+    public record NewHighlight(String nick, Integer icon) {}
+    public record View(boolean canConfigure, List<EnemyGuild> guilds, List<SightingView> sightings, List<Highlight> highlights) {}
+    /** Inimigos em destaque, no máximo. */
+    public static final int MAX_HIGHLIGHTS = 50;
     public record NewGuild(String name, boolean ally) {
         public NewGuild(String name) { this(name, false); }
     }
@@ -80,6 +85,7 @@ public class EnemyRadarService {
     private final Map<String, Sighting> sightings = new ConcurrentHashMap<>();
     private volatile List<String> names;
     private volatile List<String> allies;
+    private volatile List<Highlight> highlighted;
     /** Seta automática: serial do inimigo que está com ela (0 = nenhum) e os que morreram há pouco. */
     private long autoSerial;
     private final Map<Long, Instant> dead = new HashMap<>();
@@ -217,6 +223,28 @@ public class EnemyRadarService {
         return out.toString();
     }
 
+    /** Inimigos em destaque (cache; recarrega quando o site muda a lista). */
+    public List<Highlight> highlights() {
+        var current = highlighted;
+        if (current != null) return current;
+        synchronized (this) {
+            if (highlighted == null)
+                highlighted = List.copyOf(jdbc.query("SELECT id, nick, icon, created_at FROM enemy_highlight ORDER BY lower(nick)",
+                    (r, n) -> new Highlight(r.getLong(1), r.getString(2), r.getInt(3), r.getTimestamp(4).toInstant())));
+            return highlighted;
+        }
+    }
+
+    /**
+     * Mapa Geral da DLL, v=3 (Cerberus 1.89.0 / allyinfo 1.3.0): "K<TAB>nick<TAB>ícone" por inimigo em destaque. A DLL
+     * desenha o ícone em cima do ponto vermelho de quem tem esse nick (sem diferença de maiúsculas) e põe por cima dos outros.
+     */
+    public String highlightLines() {
+        var out = new StringBuilder();
+        for (Highlight h : highlights()) out.append("K\t").append(h.nick()).append('\t').append(h.icon()).append('\n');
+        return out.toString();
+    }
+
     @Scheduled(fixedDelay = 60_000)
     public void prune() {
         Instant limit = clock.instant().minus(SITE_KEEP);
@@ -251,7 +279,7 @@ public class EnemyRadarService {
     private View view(boolean canConfigure) {
         var guilds = jdbc.query("SELECT id, name, created_at, ally FROM enemy_guild ORDER BY ally, lower(name), name",
             (r, n) -> new EnemyGuild(r.getLong(1), r.getString(2), r.getTimestamp(3).toInstant(), r.getBoolean(4)));
-        return new View(canConfigure, guilds, sightingViews());
+        return new View(canConfigure, guilds, sightingViews(), highlights());
     }
 
     private List<SightingView> sightingViews() {
@@ -288,6 +316,40 @@ public class EnemyRadarService {
         names = null;
         allies = null;
         audit.log(AuditLogType.ENEMY_GUILD_UPDATED, admin, null, Map.of("guild", name, "ally", ally));
+        return view(true);
+    }
+
+    /** Destaca um inimigo pelo nick; o mesmo nick de novo só troca o ícone. */
+    @Transactional
+    public View addHighlight(NewHighlight body, MemberPrincipal actor) {
+        Member admin = configurer(actor);
+        String nick = body == null || body.nick() == null ? "" : body.nick().strip();
+        int icon = body == null || body.icon() == null ? 1 : body.icon();
+        if (!NAME.matcher(nick).matches())
+            throw new AppException("Nick: até 16 letras, números ou símbolos, sem espaço.", HttpStatus.BAD_REQUEST);
+        if (icon < 1 || icon > 4) throw new AppException("Ícone inválido.", HttpStatus.BAD_REQUEST);
+        Long existing = jdbc.query("SELECT id FROM enemy_highlight WHERE lower(nick)=lower(?)", (r, n) -> r.getLong(1), nick)
+            .stream().findFirst().orElse(null);
+        if (existing != null) {
+            jdbc.update("UPDATE enemy_highlight SET nick=?, icon=? WHERE id=?", nick, icon, existing);
+        } else {
+            Integer total = jdbc.queryForObject("SELECT count(*) FROM enemy_highlight", Integer.class);
+            if (total != null && total >= MAX_HIGHLIGHTS) throw new AppException("Lista de destaques cheia.", HttpStatus.BAD_REQUEST);
+            jdbc.update("INSERT INTO enemy_highlight(nick, icon, created_by) VALUES(?, ?, ?)", nick, icon, admin.getId());
+        }
+        highlighted = null;
+        audit.log(AuditLogType.ENEMY_GUILD_UPDATED, admin, null, Map.of("highlight", nick, "icon", icon));
+        return view(true);
+    }
+
+    @Transactional
+    public View removeHighlight(long id, MemberPrincipal actor) {
+        Member admin = configurer(actor);
+        String nick = jdbc.query("SELECT nick FROM enemy_highlight WHERE id=?", (r, n) -> r.getString(1), id).stream().findFirst()
+            .orElseThrow(() -> new AppException("Destaque não encontrado.", HttpStatus.NOT_FOUND));
+        jdbc.update("DELETE FROM enemy_highlight WHERE id=?", id);
+        highlighted = null;
+        audit.log(AuditLogType.ENEMY_GUILD_UPDATED, admin, null, Map.of("highlight", nick, "removed", true));
         return view(true);
     }
 
