@@ -8,6 +8,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -27,26 +29,28 @@ import java.util.regex.Pattern;
  * {@code GET /api/pb-live/game?character=&since=} e recebe o status da kbase (as mesmas linhas S/M/B de
  * {@link PbStatusService#forGame}, só quando mudou) e, por boss lido,
  * "L TAB código TAB serial TAB mapa TAB x TAB z TAB hp TAB hp máximo TAB morto 0/1 TAB ms desde a leitura TAB nome".
+ * <p>
+ * Cerberus 1.90.0 / allyinfo 1.4.0: a vida só vem de quem está com o boss selecionado (o jogo só atualiza a do alvo);
+ * vivo sem estar selecionado vem com vida 0 e "selecionado 0" e é só presença (o boss está lá, vivo; a vida fica a
+ * última lida). A morte também vem do aviso do chat ("D", ver {@link #death}). Com v=2 a linha L tem a idade da vida.
  */
 @Service
 public class BossHpService {
-    static final long ALIVE_KEEP_MS = 60_000, DEAD_KEEP_MS = 5 * 60_000, PRIMARY_MS = 1000, STALE_ALIVE_MS = 10_000;
     /**
-     * Leitura de quem esta com o boss selecionado vale mais que a dos outros por esse tempo: o jogo so atualiza a vida do
-     * alvo (conferido no jogo em 17/12/2026); nos outros fica a ultima lida. Cerberus 1.88.4 / allyinfo 1.2.5 so mandam
-     * vivo com o boss selecionado; as anteriores mandam todos.
+     * A ultima informacao dos jogadores vale ate alguem ver outra (vivo, vida lida, morto ou o aviso do chat): fica 24 h.
+     * A kbase nao muda o estado; so entra na DLL quando ninguem viu o PB.
      */
-    static final long TARGET_FRESH_MS = 15_000;
+    static final long ALIVE_KEEP_MS = 24 * 3600_000L, DEAD_KEEP_MS = 24 * 3600_000L, PRIMARY_MS = 1000, STALE_ALIVE_MS = 10_000;
     static final int FAST_MS = 250, SLOW_MS = 1500, MAX_LINES = 60, MAX_BOSSES = 500;
     private static final Pattern CODE = Pattern.compile("[0-9A-Fa-f]{1,8}");
 
     record Boss(String code, int serial, int map, int x, int z, long hp, long maxHp, boolean dead, long at, long diedAt,
-                String name, String primary, long primaryAt, long targetAt) {}
+                String name, String primary, long primaryAt, long hpAt) {}
 
     private final Map<String, Boss> bosses = new ConcurrentHashMap<>();
     private final MapOverviewService overview;
     private final PbStatusService kbase;
-    Clock clock = Clock.systemUTC();
+    public Clock clock = Clock.systemUTC();  // publico para os testes (outro pacote)
 
     public BossHpService(MapOverviewService overview, PbStatusService kbase) {
         this.overview = overview;
@@ -71,6 +75,7 @@ public class BossHpService {
     /** true = este personagem é quem manda rápido para este boss. */
     private boolean accept(String line, String reporter, long now) {
         String[] f = line.split("\t", -1);
+        if (f.length == 5 && f[0].equals("D")) { death(f, now); return false; }
         // 11a coluna (Cerberus 1.86.3 / allyinfo 1.2.3): 1 = quem mandou esta com o boss selecionado.
         if ((f.length != 10 && f.length != 11) || !f[0].equals("R") || !CODE.matcher(f[1]).matches()) return false;
         int serial, map, x, z;
@@ -90,54 +95,98 @@ public class BossHpService {
         if (!f[8].equals("0") && !f[8].equals("1")) return false;
         boolean dead = f[8].equals("1");
         boolean targeted = f.length == 11 && f[10].equals("1");
-        String name = f[9].length() > 40 || !f[9].chars().allMatch(c -> c >= 0x20 && c < 0x7F) ? "" : f[9];
+        // A vida so vale de quem esta com o boss selecionado (o jogo so atualiza a do alvo); vivo sem isso e presenca:
+        // o boss esta la, vivo, e a vida fica a ultima lida.
+        boolean hpReading = !dead && targeted && hp > 0;
+        String name = cleanName(f[9]);
         String code = f[1].toUpperCase();
         String key = code + ":" + map;
         boolean[] primary = {false};
         bosses.compute(key, (k, old) -> {
             if (old == null && bosses.size() >= MAX_BOSSES) return null;
-            boolean same = old != null && old.serial() == serial;
-            // Leitura atrasada de "vivo" logo depois da morte (outro cliente ainda não viu cair): fica a morte.
-            if (same && old.dead() && !dead && now - old.diedAt() < STALE_ALIVE_MS) return old;
+            // Leitura atrasada de "vivo" logo depois da morte (outro cliente ainda não viu cair, ou o aviso do chat
+            // chegou antes): fica a morte.
+            if (old != null && old.dead() && !dead && now - old.diedAt() < STALE_ALIVE_MS) return old;
             // "Morto" de DLL antiga (10 colunas: vida 0 = morto, e boss que ninguem ali selecionou tem vida 0): nao vale.
-            // A morte dessas vem da kbase.
             if (dead && f.length == 10) return old;
-            // Vida de quem nao esta com o boss selecionado pode estar parada: vale a de quem esta, enquanto chega.
-            boolean targetFresh = same && !old.dead() && now - old.targetAt() < TARGET_FRESH_MS;
-            if (targetFresh && !targeted && !dead) {
-                if (old.primary().equals(reporter)) primary[0] = true;
-                return old;
-            }
-            String owner = old == null ? reporter : old.primary();
-            long ownerAt = old == null ? now : old.primaryAt();
-            if (owner.equals(reporter) || now - ownerAt > PRIMARY_MS || (targeted && !targetFresh)) {
+            boolean same = old != null && old.serial() == serial;
+            String owner = old == null ? "" : old.primary();
+            long ownerAt = old == null ? 0 : old.primaryAt();
+            if (hpReading && (owner.equals(reporter) || now - ownerAt > PRIMARY_MS)) {
                 owner = reporter; ownerAt = now; primary[0] = true;
             }
-            long diedAt = dead ? (same && old.dead() ? old.diedAt() : now) : 0;
-            return new Boss(code, serial, map, x, z, dead ? 0 : hp, maxHp, dead, now, diedAt,
-                    name.isEmpty() && old != null ? old.name() : name, owner, ownerAt,
-                    targeted ? now : same ? old.targetAt() : 0);
+            long newHp, hpAt;
+            if (dead || hpReading) { newHp = dead ? 0 : hp; hpAt = now; }
+            else if (same && !old.dead()) { newHp = old.hp(); hpAt = old.hpAt(); }
+            else { newHp = 0; hpAt = 0; }  // renasceu ou nunca lido: vida desconhecida
+            long diedAt = dead ? (old != null && old.dead() ? old.diedAt() : now) : 0;
+            return new Boss(code, serial, map, x, z, newHp, maxHp, dead, now, diedAt,
+                    name.isEmpty() && old != null ? old.name() : name, owner, ownerAt, hpAt);
         });
         return primary[0];
     }
 
-    /** Para quem vê o Mapa Geral; 403 se não pode. */
-    public String forGame(String character, Long since) {
-        return forGame(character, since, false);
+    /**
+     * Morte pelo aviso do chat (Cerberus 1.90.0 / allyinfo 1.4.0), que todo o servidor ve:
+     * "D TAB código TAB mapas do grupo (53,13) TAB hp máximo TAB nome". Marca morto o boss em cada mapa do grupo; sem
+     * nenhum, guarda a morte sem posição (serial -1) no primeiro.
+     */
+    private void death(String[] f, long now) {
+        if (!CODE.matcher(f[1]).matches()) return;
+        String code = f[1].toUpperCase();
+        long maxHp;
+        List<Integer> maps = new ArrayList<>();
+        try {
+            maxHp = Long.parseLong(f[3]);
+            for (String m : f[2].split(",", -1)) maps.add(Integer.parseInt(m));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (maxHp <= 0 || maxHp > 2_000_000_000L || maps.isEmpty() || maps.size() > 4) return;
+        if (maps.stream().anyMatch(m -> m < 0 || m > 999)) return;
+        String name = cleanName(f[4]);
+        boolean any = false;
+        for (int map : maps) {
+            Boss b = bosses.computeIfPresent(code + ":" + map, (k, old) -> old.dead() ? old
+                : new Boss(old.code(), old.serial(), old.map(), old.x(), old.z(), 0, old.maxHp(), true, now, now,
+                           old.name(), old.primary(), old.primaryAt(), now));
+            any |= b != null;
+        }
+        if (!any && bosses.size() < MAX_BOSSES)
+            bosses.putIfAbsent(code + ":" + maps.get(0), new Boss(code, -1, maps.get(0), 0, 0, 0, maxHp, true, now, now,
+                                                                 name, "", 0, now));
     }
 
-    /** pinsOnly: so os PBs fixados na tela pedem (DLL 1.89.0); nao conta como World Map aberto, a kbase nao e lida por isso. */
-    public String forGame(String character, Long since, boolean pinsOnly) {
+    private static String cleanName(String s) {
+        return s.length() > 40 || !s.chars().allMatch(c -> c >= 0x20 && c < 0x7F) ? "" : s;
+    }
+
+    /** Para quem vê o Mapa Geral; 403 se não pode. */
+    public String forGame(String character, Long since) {
+        return forGame(character, since, false, 1);
+    }
+
+    /**
+     * pinsOnly: so os PBs fixados na tela pedem (DLL 1.89.0); nao conta como World Map aberto, a kbase nao e lida por isso.
+     * version 2 (DLL 1.90.0): mais uma coluna, ms desde a ultima vida lida (-1 = ninguem leu), e as mortes sem posição
+     * (serial -1). As DLLs antigas recebem 11 colunas; vivo sem vida lida vai com a barra cheia.
+     */
+    public String forGame(String character, Long since, boolean pinsOnly, int version) {
         if (!overview.canView(character)) throw new AppException("Sem acesso ao Mapa Geral.", HttpStatus.FORBIDDEN);
         long now = clock.millis();
         if (!pinsOnly) kbase.worldMapOpen();  // so com o World Map aberto as DLLs leem a kbase (1 por segundo no total)
         var out = new StringBuilder(kbase.kbase(since));
+        boolean v2 = version >= 2;
         for (Boss b : bosses.values()) {
-            if (expired(b, now)) continue;
+            if (expired(b, now) || (!v2 && b.serial() < 0)) continue;
+            boolean known = b.dead() || b.hpAt() > 0;
+            long shownHp = known || v2 ? b.hp() : b.maxHp();
             out.append("L\t").append(b.code()).append('\t').append(b.serial()).append('\t').append(b.map()).append('\t')
-               .append(b.x()).append('\t').append(b.z()).append('\t').append(b.hp()).append('\t').append(b.maxHp()).append('\t')
+               .append(b.x()).append('\t').append(b.z()).append('\t').append(shownHp).append('\t').append(b.maxHp()).append('\t')
                .append(b.dead() ? 1 : 0).append('\t').append(Math.max(0, now - (b.dead() ? b.diedAt() : b.at()))).append('\t')
-               .append(b.name()).append('\n');
+               .append(b.name());
+            if (v2) out.append('\t').append(known ? Math.max(0, now - b.hpAt()) : -1);
+            out.append('\n');
         }
         return out.toString();
     }

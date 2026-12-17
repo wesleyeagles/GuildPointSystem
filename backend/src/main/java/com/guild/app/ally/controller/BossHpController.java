@@ -18,7 +18,7 @@ public class BossHpController {
 
     @GetMapping(produces = "text/plain;charset=UTF-8")
     public String view(@RequestParam(required = false) String character, @RequestParam(required = false) Long since,
-                       @RequestParam(required = false) Integer pins) {
-        return service.forGame(character, since, pins != null && pins == 1);
+                       @RequestParam(required = false) Integer pins, @RequestParam(required = false) Integer v) {
+        return service.forGame(character, since, pins != null && pins == 1, v == null ? 1 : v);
     }
 }
