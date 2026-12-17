@@ -81,7 +81,7 @@ class BossHpTest {
 
     @Test void deathZeroesTheBarAndLateAliveIsIgnored() throws Exception {
         hp.report("A", line(9, 300, 3100, false));
-        hp.report("A", line(9, 0, 3100, true));
+        hp.report("A", line(9, 0, 3100, true) + "\t0");
         hp.report("B", line(9, 250, 3100, false));  // cliente atrasado
         String[] f = row(live(adminNick)).orElseThrow().split("\t", -1);
         assertEquals("0", f[6]);
@@ -92,9 +92,11 @@ class BossHpTest {
         assertEquals(List.of("10", "3100", "0"), List.of(f[2], f[6], f[8]));
     }
 
-    @Test void falseDeathFromOldDllIsIgnoredWhileBossIsWellAlive() throws Exception {
-        hp.report("A", line(11, 2600, 3100, false) + "\t1");
+    @Test void deathFromOldDllNeverCounts() throws Exception {
         hp.report("B", line(11, 0, 3100, true));  // DLL 1.86.2: sem o boss selecionado, leu vida 0
+        assertTrue(row(live(adminNick)).isEmpty(), "sem leitura viva antes: nada de morto");
+        hp.report("A", line(11, 2600, 3100, false) + "\t1");
+        hp.report("B", line(11, 0, 3100, true));
         String[] f = row(live(adminNick)).orElseThrow().split("\t", -1);
         assertEquals(List.of("2600", "0"), List.of(f[6], f[8]));
         // A DLL nova so manda morto pelo bit do jogo: vale.
