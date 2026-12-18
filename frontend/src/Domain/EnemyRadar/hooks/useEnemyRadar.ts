@@ -43,6 +43,7 @@ export interface EnemyHighlight {
 
 export interface EnemyRadarView {
   canConfigure: boolean
+  gamePointsEnabled?: boolean
   guilds: EnemyGuild[]
   sightings: EnemySighting[]
   highlights?: EnemyHighlight[]
@@ -96,6 +97,16 @@ export function useRemoveEnemyGuild() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => apiClient<EnemyRadarView>(`/enemy-radar/guilds/${id}`, { method: 'DELETE' }),
+    onSuccess: (data) => queryClient.setQueryData(enemyRadarKeys.all, data),
+  })
+}
+
+
+export function useUpdateEnemyRadarSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (gamePointsEnabled: boolean) =>
+      apiClient<EnemyRadarView>('/enemy-radar/settings', { method: 'PUT', body: { gamePointsEnabled } }),
     onSuccess: (data) => queryClient.setQueryData(enemyRadarKeys.all, data),
   })
 }

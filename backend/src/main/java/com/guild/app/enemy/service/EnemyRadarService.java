@@ -75,7 +75,7 @@ public class EnemyRadarService {
     /** Inimigo em destaque: ícone em cima do ponto dele no Mapa Geral e no mapa do jogo (1 coroa, 2 caveira, 3 estrela, 4 X). */
     public record Highlight(long id, String nick, int icon, Instant createdAt) {}
     public record NewHighlight(String nick, Integer icon) {}
-    public record View(boolean canConfigure, List<EnemyGuild> guilds, List<SightingView> sightings, List<Highlight> highlights) {}
+    public record View(boolean canConfigure, boolean gamePointsEnabled, List<EnemyGuild> guilds, List<SightingView> sightings, List<Highlight> highlights) {}
     /** Inimigos em destaque, no máximo. */
     public static final int MAX_HIGHLIGHTS = 50;
     public record NewGuild(String name, boolean ally) {
@@ -192,7 +192,7 @@ public class EnemyRadarService {
         if (withAllies) for (String name : allyNames()) out.append("A\t").append(name).append('\n');
         var watched = guildNames();
         for (String name : watched) out.append("W\t").append(name).append('\n');
-        if (watched.isEmpty() || !withSightings) return out.toString();
+        if (watched.isEmpty() || !withSightings || !gamePointsEnabled()) return out.toString();
         Instant now = clock.instant();
         for (Sighting s : sightings.values()) {
             long age = Duration.between(s.at(), now).toSeconds();
@@ -209,6 +209,7 @@ public class EnemyRadarService {
      * de cada inimigo visto nos últimos {@link #SITE_KEEP} (o mesmo tempo da lista do site), de todos os mapas.
      */
     public String overviewLines() {
+        if (!gamePointsEnabled()) return "";
         var watched = new HashSet<>(guildNames());
         if (watched.isEmpty()) return "";
         Instant now = clock.instant();
@@ -276,10 +277,27 @@ public class EnemyRadarService {
         return view(m.getRole().isAtLeast(Role.ADMINISTRADOR));
     }
 
+    public record SettingsUpdate(@jakarta.validation.constraints.NotNull Boolean gamePointsEnabled) {}
+
+    public boolean gamePointsEnabled() {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT game_points_enabled FROM enemy_radar_settings WHERE id=1", Boolean.class));
+    }
+
+    @Transactional
+    public View updateSettings(SettingsUpdate body, MemberPrincipal actor) {
+        Member admin = configurer(actor);
+        if (body == null || body.gamePointsEnabled() == null)
+            throw new AppException("Informe se os pontos vermelhos estão ligados.", HttpStatus.BAD_REQUEST);
+        jdbc.update("UPDATE enemy_radar_settings SET game_points_enabled=? WHERE id=1", body.gamePointsEnabled());
+        audit.log(AuditLogType.ENEMY_GUILD_UPDATED, admin, null, Map.of("gamePointsEnabled", body.gamePointsEnabled()));
+        return view(true);
+    }
+
     private View view(boolean canConfigure) {
         var guilds = jdbc.query("SELECT id, name, created_at, ally FROM enemy_guild ORDER BY ally, lower(name), name",
             (r, n) -> new EnemyGuild(r.getLong(1), r.getString(2), r.getTimestamp(3).toInstant(), r.getBoolean(4)));
-        return new View(canConfigure, guilds, sightingViews(), highlights());
+        return new View(canConfigure, gamePointsEnabled(), guilds, sightingViews(), highlights());
     }
 
     private List<SightingView> sightingViews() {
