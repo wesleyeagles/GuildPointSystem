@@ -31,6 +31,12 @@ public class EnemyRadarController {
     @DeleteMapping("/guilds/{id}")
     public View remove(@PathVariable long id) { return service.remove(id, SecurityUtils.currentMember()); }
 
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'LIDER')")
+    @PutMapping("/settings")
+    public View settings(@jakarta.validation.Valid @RequestBody EnemyRadarService.SettingsUpdate body) {
+        return service.updateSettings(body, SecurityUtils.currentMember());
+    }
+
     /** Inimigo em destaque pelo nick (ícone em cima do ponto); o mesmo nick de novo troca o ícone. */
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/highlights")

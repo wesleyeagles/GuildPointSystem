@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -43,6 +44,7 @@ class EnemyRadarTest {
     MemberPrincipal as(long id) { return new MemberPrincipal(members.findById(id).orElseThrow()); }
 
     @BeforeEach void setup() {
+        jdbc.update("UPDATE enemy_radar_settings SET game_points_enabled=true WHERE id=1");
         jdbc.update("DELETE FROM enemy_guild");
         jdbc.update("DELETE FROM enemy_highlight");
         adminNick = nick("Adm");
@@ -53,6 +55,7 @@ class EnemyRadarTest {
         otherId = member(otherNick, "MEMBRO");
     }
     @AfterEach void cleanup() {
+        jdbc.update("UPDATE enemy_radar_settings SET game_points_enabled=true WHERE id=1");
         // Tirar pela tela apaga também os inimigos vistos, que ficam só em memória.
         for (var g : radar.view(as(adminId)).guilds()) radar.remove(g.id(), as(adminId));
         jdbc.update("DELETE FROM enemy_guild");
@@ -212,4 +215,59 @@ class EnemyRadarTest {
                 .contentType(MediaType.TEXT_PLAIN).content(many.toString()))
             .andExpect(status().isBadRequest());
     }
+
+    @Test void globalSwitchHidesBothGameMapsWithoutChangingListsReportsOrPermissions() throws Exception {
+        assertTrue(radar.view(as(adminId)).gamePointsEnabled());
+        radar.add(new EnemyRadarService.NewGuild("Betrayed"), as(adminId));
+        radar.add(new EnemyRadarService.NewGuild("Friendly", true), as(adminId));
+        radar.addHighlight(new EnemyRadarService.NewHighlight("Judas", 1), as(adminId));
+        var before = radar.view(as(adminId));
+        report(scoutNick, 7, VITALS + "\nL\t3\t0\t0\nX\tJudas\tBetrayed\t10\t20\t111");
+        assertTrue(report(adminNick, 7, VITALS).contains("X\tJudas"));
+        assertTrue(overview(adminNick).contains("X\tJudas"));
+        mvc.perform(put("/api/enemy-radar/settings").with(user(as(adminId)))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"gamePointsEnabled\":false}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.gamePointsEnabled").value(false));
+        assertFalse(jdbc.queryForObject("SELECT game_points_enabled FROM enemy_radar_settings WHERE id=1", Boolean.class));
+        String off = report(adminNick, 7, VITALS);
+        assertFalse(off.contains("X\t"), off);
+        assertTrue(off.contains("W\tBetrayed\n") && off.contains("A\tFriendly\n"), off);
+        assertFalse(overview(adminNick).contains("X\t"));
+        assertTrue(overview(adminNick).contains("K\tJudas\t1"));
+        // Collection and the independent automatic arrow continue; only red map points are switched off.
+        report(scoutNick, 7, VITALS + "\nL\t3\t0\t0\nX\tNewEnemy\tBetrayed\t30\t40\t222");
+        assertTrue(radar.view(as(adminId)).sightings().stream().anyMatch(x -> x.nick().equals("NewEnemy")));
+        assertTrue(radar.autoTarget().isPresent());
+        assertEquals(before.guilds(), radar.view(as(adminId)).guilds());
+        assertEquals(before.highlights(), radar.view(as(adminId)).highlights());
+        mvc.perform(put("/api/enemy-radar/settings").with(user(as(adminId)))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"gamePointsEnabled\":true}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.gamePointsEnabled").value(true));
+        assertTrue(report(adminNick, 7, VITALS).contains("X\tNewEnemy"));
+        assertTrue(overview(adminNick).contains("X\tNewEnemy"));
+        assertFalse(report(otherNick, 7, VITALS).contains("X\t"));
+        mvc.perform(get("/api/raids/game/overview").param("character", otherNick)).andExpect(status().isForbidden());
+    }
+
+    String overview(String character) throws Exception {
+        return mvc.perform(get("/api/raids/game/overview").param("character", character).param("v", "3"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test void globalSwitchRejectsUnauthorizedAndInvalidUpdates() throws Exception {
+        mvc.perform(put("/api/enemy-radar/settings").with(user(as(scoutId)))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"gamePointsEnabled\":false}"))
+            .andExpect(status().isForbidden());
+        for (String body : List.of("{}", "{\"gamePointsEnabled\":null}")) {
+            mvc.perform(put("/api/enemy-radar/settings").with(user(as(adminId)))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        }
+        jdbc.update("UPDATE member SET suspended_at=now() WHERE id=?", adminId);
+        mvc.perform(put("/api/enemy-radar/settings").with(user(as(adminId)))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"gamePointsEnabled\":false}"))
+            .andExpect(status().isForbidden());
+        jdbc.update("UPDATE member SET suspended_at=null WHERE id=?", adminId);
+        assertTrue(radar.gamePointsEnabled());
+    }
+
 }
