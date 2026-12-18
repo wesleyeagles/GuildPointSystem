@@ -141,12 +141,12 @@ function SyncWindow({
   )
 }
 
-/** "nas últimas 6 horas" / "no último dia" / "nos últimos 3 dias". */
+/** "nas últimas 24 horas" / "nos últimos 3 dias". */
 function syncWindowText(sync: SyncAccessView) {
   const hours = sync.windowHours ?? sync.windowDays * 24
-  if (hours < 24 || hours % 24 !== 0) return hours === 1 ? 'na última hora' : `nas últimas ${hours} horas`
+  if (hours <= 24 || hours % 24 !== 0) return hours === 1 ? 'na última hora' : `nas últimas ${hours} horas`
   const days = hours / 24
-  return days === 1 ? 'no último dia' : `nos últimos ${days} dias`
+  return `nos últimos ${days} dias`
 }
 
 function SyncStatusLine({ sync }: { sync: SyncAccessView }) {

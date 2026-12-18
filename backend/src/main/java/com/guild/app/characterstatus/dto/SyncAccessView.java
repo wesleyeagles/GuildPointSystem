@@ -5,7 +5,7 @@ import java.time.Instant;
 /**
  * Situacao da sincronizacao DLL do membro logado.
  *
- * @param synced         enviou dados do jogo dentro da janela (ex.: ultimas 6 horas)
+ * @param synced         enviou dados do jogo dentro da janela (ex.: ultimas 24 horas)
  * @param lastSyncAt     ultimo envio de qualquer personagem (null = nunca)
  * @param deadline       a partir de quando o acesso exige estar sincronizado
  * @param newAccount     prazo vem do cadastro (contas criadas depois do prazo geral)
