@@ -33,6 +33,8 @@ vi.mock('@/Domain/EnemyRadar/hooks/useEnemyRadar', () => ({
 }))
 vi.mock('@/Shared/ui/components/AppToast/AppToast', () => ({ useAppToast: () => ({ showToast: vi.fn() }) }))
 beforeEach(() => {
+  localStorage.clear()
+  vi.restoreAllMocks()
   state.data.canConfigure = true
   state.add.mockClear(); state.remove.mockClear(); state.addHighlight.mockClear(); state.removeHighlight.mockClear()
 })
@@ -78,4 +80,56 @@ it('members only see the list', () => {
   render(<EnemyRadarSettings />)
   expect(screen.queryByLabelText('Nome da guild inimiga')).not.toBeInTheDocument()
   expect(screen.queryByTitle('Tirar Betrayed do radar')).not.toBeInTheDocument()
+})
+
+
+it('hides and restores the panel locally without changing guilds or highlights', () => {
+  const guilds = structuredClone(state.data.guilds)
+  const highlights = structuredClone(state.data.highlights)
+  const view = render(<EnemyRadarSettings />)
+  fireEvent.click(screen.getByRole('button', { name: 'Ocultar radar neste navegador', pressed: true }))
+  expect(screen.getByText('Judas')).not.toBeVisible()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  expect(localStorage.getItem('enemy-radar.visible')).toBe('false')
+  expect(screen.getByRole('button', { name: 'Mostrar radar neste navegador', pressed: false })).toBeVisible()
+  view.unmount()
+  render(<EnemyRadarSettings />)
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar radar neste navegador' }))
+  expect(screen.getByRole('table')).toBeVisible()
+  expect(localStorage.getItem('enemy-radar.visible')).toBe('true')
+  expect(state.data.guilds).toEqual(guilds)
+  expect(state.data.highlights).toEqual(highlights)
+  for (const mutation of [state.add, state.remove, state.addHighlight, state.removeHighlight]) {
+    expect(mutation).not.toHaveBeenCalled()
+  }
+})
+
+it('allows local visibility changes without granting members configuration access', () => {
+  state.data.canConfigure = false
+  render(<EnemyRadarSettings />)
+  fireEvent.click(screen.getByRole('button', { name: 'Ocultar radar neste navegador' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar radar neste navegador' }))
+  expect(screen.getByRole('table')).toBeVisible()
+  expect(screen.queryByLabelText('Nome da guild inimiga')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Nick do inimigo em destaque')).not.toBeInTheDocument()
+  expect(screen.queryByTitle('Tirar Betrayed do radar')).not.toBeInTheDocument()
+  expect(screen.queryByTitle('Tirar judas do destaque')).not.toBeInTheDocument()
+})
+
+it('keeps the default visible if the stored preference is invalid', () => {
+  localStorage.setItem('enemy-radar.visible', 'invalid')
+  render(<EnemyRadarSettings />)
+  expect(screen.getByRole('table')).toBeVisible()
+})
+
+it('still toggles the panel when browser storage is unavailable', () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+  render(<EnemyRadarSettings />)
+  expect(screen.getByRole('table')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Ocultar radar neste navegador' }))
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar radar neste navegador' }))
+  expect(screen.getByRole('table')).toBeVisible()
 })
