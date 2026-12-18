@@ -3,6 +3,7 @@ package com.guild.app.characterstatus;
 import com.guild.app.characterstatus.entity.CharacterStatus;
 import com.guild.app.characterstatus.repository.CharacterStatusRepository;
 import com.guild.app.characterstatus.service.SyncAccessService;
+import com.guild.app.common.enums.Role;
 import com.guild.app.dll.service.DllReleaseService;
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +49,23 @@ class SyncAccessServiceTest {
         assertThat(service.isBlocked(1L, oldAccount)).isFalse();
         assertThat(service.isBlocked(2L, oldAccount)).isTrue();
         assertThat(service.isBlocked(3L, oldAccount)).isTrue();
+    }
+
+    @Test
+    void leaderIsNeverBlockedForMissingSync() {
+        var service = service(now.minus(Duration.ofHours(1)));
+        Instant oldAccount = now.minus(Duration.ofDays(30));
+        when(repository.findLastSyncAt(1L)).thenReturn(Optional.of(now.minus(Duration.ofDays(4))));
+        when(repository.findLastSyncAt(2L)).thenReturn(Optional.empty());
+
+        assertThat(service.isBlocked(1L, oldAccount, Role.LIDER)).isFalse();
+        assertThat(service.isBlocked(2L, oldAccount, Role.LIDER)).isFalse();
+        assertThat(service.isBlocked(1L, oldAccount, Role.ADMINISTRADOR)).isTrue();
+
+        var status = service.status(2L, oldAccount, Role.LIDER);
+        assertThat(status.exempt()).isTrue();
+        assertThat(status.blocked()).isFalse();
+        assertThat(service.status(2L, oldAccount, Role.MEMBRO).blocked()).isTrue();
     }
 
     @Test

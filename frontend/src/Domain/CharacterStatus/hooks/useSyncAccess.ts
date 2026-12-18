@@ -27,6 +27,8 @@ export interface SyncAccessView {
   minDllVersion: string
   /** Sincroniza, mas com DLL abaixo da mínima: o site recusa as requisições até atualizar. */
   dllTooOld: boolean
+  /** Líder: não precisa sincronizar dentro da janela (sem aviso nem bloqueio). */
+  exempt?: boolean
 }
 
 export const syncAccessKeys = {

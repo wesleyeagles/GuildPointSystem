@@ -51,6 +51,6 @@ public class CharacterStatusController {
     /** Aviso/bloqueio de conta sem DLL: liberado mesmo para quem esta bloqueado (SyncRequiredFilter). */
     @GetMapping("/sync-access")
     public SyncAccessView syncAccess(@AuthenticationPrincipal MemberPrincipal principal) {
-        return syncAccessService.status(principal.getId(), principal.getCreatedAt());
+        return syncAccessService.status(principal.getId(), principal.getCreatedAt(), principal.getRole());
     }
 }

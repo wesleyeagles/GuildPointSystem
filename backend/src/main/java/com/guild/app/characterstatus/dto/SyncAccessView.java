@@ -18,6 +18,7 @@ import java.time.Instant;
  * @param dllReleasesBehind quantas versoes publicadas sao mais novas que a dele (0 = em dia)
  * @param minDllVersion  versao minima para entrar no site
  * @param dllTooOld      sincroniza, mas com versao abaixo da minima: o site recusa as requisicoes
+ * @param exempt         Lider: nao precisa sincronizar dentro da janela (sem aviso nem bloqueio)
  */
 public record SyncAccessView(
         boolean synced,
@@ -32,5 +33,6 @@ public record SyncAccessView(
         boolean dllOutdated,
         int dllReleasesBehind,
         String minDllVersion,
-        boolean dllTooOld
+        boolean dllTooOld,
+        boolean exempt
 ) {}

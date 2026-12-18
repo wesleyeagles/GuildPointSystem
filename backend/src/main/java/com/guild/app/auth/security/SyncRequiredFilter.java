@@ -18,7 +18,8 @@ import java.util.Map;
 /**
  * Depois do prazo, recusa (403 SYNC_REQUIRED) as requisicoes de membros aprovados que nao
  * sincronizaram a DLL recentemente. Login, a propria consulta de status e a ingestao do jogo
- * (sem JWT) continuam liberados para o membro conseguir se regularizar.
+ * (sem JWT) continuam liberados para o membro conseguir se regularizar. O Lider nao e bloqueado
+ * por falta de sincronizacao.
  *
  * Nao e @Component: o Spring Boot registraria tambem como filtro do servlet, e o
  * OncePerRequestFilter pularia a execucao dentro da cadeia de seguranca.
@@ -57,7 +58,7 @@ public class SyncRequiredFilter extends OncePerRequestFilter {
         if (auth != null
                 && auth.getPrincipal() instanceof MemberPrincipal principal
                 && principal.getStatus() == MemberStatus.APROVADO
-                && syncAccessService.isBlocked(principal.getId(), principal.getCreatedAt())) {
+                && syncAccessService.isBlocked(principal.getId(), principal.getCreatedAt(), principal.getRole())) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             objectMapper.writeValue(response.getOutputStream(), Map.of(

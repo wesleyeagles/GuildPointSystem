@@ -359,20 +359,23 @@ export function SyncAccessGate({ children }: { children: ReactNode }) {
   }
 
   const deadlinePassed = !!sync && now >= new Date(sync.deadline).getTime()
-  const blocked = !!sync && !sync.synced && (sync.blocked || deadlinePassed)
+  // Líder não precisa sincronizar dentro da janela: nem aviso nem bloqueio.
+  const exempt = !!sync?.exempt
+  const blocked = !!sync && !exempt && !sync.synced && (sync.blocked || deadlinePassed)
 
   // O contador zerou com a página aberta: confirma com o servidor.
   useEffect(() => {
-    if (sync && !sync.synced && deadlinePassed && !sync.blocked) {
+    if (sync && !exempt && !sync.synced && deadlinePassed && !sync.blocked) {
       queryClient.invalidateQueries({ queryKey: syncAccessKeys.me })
     }
-  }, [sync, deadlinePassed, queryClient])
+  }, [sync, exempt, deadlinePassed, queryClient])
 
   if (blocked) return <SyncBlockedScreen sync={sync} downloadUrl={downloadUrl} onLogout={logout} />
   if (sync?.dllTooOld) return <DllTooOldScreen sync={sync} downloadUrl={downloadUrl} onLogout={logout} />
 
   const showWarning =
     !!sync &&
+    !exempt &&
     !sync.synced &&
     (dismissedAt === null || navigation.count - dismissedAt >= NAVIGATIONS_BETWEEN_WARNINGS)
 

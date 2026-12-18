@@ -1,6 +1,7 @@
 package com.guild.app.characterstatus.service;
 
 import com.guild.app.characterstatus.dto.SyncAccessView;
+import com.guild.app.common.enums.Role;
 import com.guild.app.characterstatus.entity.CharacterStatus;
 import com.guild.app.characterstatus.repository.CharacterStatusRepository;
 import com.guild.app.dll.dto.DllReleaseView;
@@ -20,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Exige que o membro use a DLL de sincronizacao: depois do prazo, so acessa o site quem enviou
  * dados do jogo dentro da janela. Contas criadas depois do prazo geral ganham um prazo proprio
- * contado do cadastro.
+ * contado do cadastro. O Líder fica fora da exigência da janela (não precisa entrar no jogo).
  *
  * Nao prova que a DLL esta instalada (a ingestao nao e autenticada), apenas incentiva o uso.
  */
@@ -67,6 +68,16 @@ public class SyncAccessService {
     }
 
     public SyncAccessView status(Long memberId, Instant createdAt) {
+        return status(memberId, createdAt, null);
+    }
+
+    /** O Líder não é obrigado a sincronizar dentro da janela: nunca fica bloqueado por isso. */
+    public static boolean isExempt(Role role) {
+        return role == Role.LIDER;
+    }
+
+    public SyncAccessView status(Long memberId, Instant createdAt, Role role) {
+        boolean exempt = isExempt(role);
         Instant now = Instant.now();
         Instant lastSyncAt = lastSyncAt(memberId).orElse(null);
         boolean synced = lastSyncAt != null && lastSyncAt.isAfter(now.minus(window));
@@ -80,7 +91,7 @@ public class SyncAccessService {
                 lastSyncAt,
                 deadline,
                 deadline.isAfter(enforceFrom),
-                !synced && !now.isBefore(deadline),
+                !exempt && !synced && !now.isBefore(deadline),
                 window.toDays(),
                 window.toHours(),
                 dllVersion,
@@ -88,7 +99,8 @@ public class SyncAccessService {
                 dllOutdated,
                 dllOutdated ? dllReleaseService.releasesNewerThan(dllVersion) : 0,
                 minDllVersion,
-                lastSyncAt != null && belowMinimum(dllVersion));
+                lastSyncAt != null && belowMinimum(dllVersion),
+                exempt);
     }
 
     private boolean belowMinimum(String version) {
@@ -107,6 +119,10 @@ public class SyncAccessService {
     public String minDllVersion() { return minDllVersion; }
 
     /** Usado pelo filtro: antes do prazo responde sem tocar no banco. */
+    public boolean isBlocked(Long memberId, Instant createdAt, Role role) {
+        return !isExempt(role) && isBlocked(memberId, createdAt);
+    }
+
     public boolean isBlocked(Long memberId, Instant createdAt) {
         Instant now = Instant.now();
         if (now.isBefore(deadline(createdAt))) return false;
