@@ -60,7 +60,9 @@ public enum AuditLogType {
     MEME_VIDEO_SENT,
     ROULETTE_SPUN,
     AUTO_POINT_RULE_UPDATED,
-    MAP_OVERVIEW_VIEWER_UPDATED;
+    MAP_OVERVIEW_VIEWER_UPDATED,
+    MARQUEE_UPDATED,
+    MARQUEE_REMOVED;
 
     public boolean isEquipmentPrivate() {
         return this == EQUIPMENT_CHANGED || this == EQUIPMENT_CATALOG_IMPORTED;

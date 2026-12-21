@@ -139,6 +139,12 @@ public class ShoutService {
         return Optional.of(english ? shout.inEnglish() : shout);
     }
 
+    /** Personagem de membro aprovado (quem vê o shout e a tarja). */
+    public boolean isMember(String character) {
+        if (character == null || character.isBlank() || character.length() > 32) return false;
+        return members.findByGameCharacter(character.strip()).stream().anyMatch(ShoutService::eligible);
+    }
+
     private static boolean eligible(Member member) {
         return member.getStatus() == MemberStatus.APROVADO && member.isProfileComplete()
             && member.getDeletedAt() == null && member.getSuspendedAt() == null;

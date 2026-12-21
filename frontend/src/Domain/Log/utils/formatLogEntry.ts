@@ -20,6 +20,8 @@ const LOG_TYPE_LABELS: Record<AuditLogType, string> = {
   ROULETTE_SPUN: 'Roleta no jogo',
   AUTO_POINT_RULE_UPDATED: 'Regra de pontos automáticos alterada',
   MAP_OVERVIEW_VIEWER_UPDATED: 'Lista do Mapa Geral alterada',
+  MARQUEE_UPDATED: 'Tarja no jogo',
+  MARQUEE_REMOVED: 'Tarja no jogo removida',
   DLL_RELEASED: 'Nova versão da DLL',
   PARTY_QUEUE_UPDATED: 'Fila de PT atualizada',
   ROTATION_UPDATED: 'Rotação atualizada',
@@ -124,6 +126,10 @@ export function formatLogDetails(log: AuditLogEntry): string {
       return `${p.removed ? 'Removida: ' : 'Adicionada: '}${str(p.guild)}`
     case 'MEME_VIDEO_SENT':
       return `${str(p.video)}${p.start ? ` (a partir de ${str(p.start)} s)` : ''}`
+    case 'MARQUEE_UPDATED':
+      return `${p.playing ? 'Passando' : 'Parada'}: ${str(p.text)}`
+    case 'MARQUEE_REMOVED':
+      return str(p.text)
     case 'ROULETTE_SPUN':
       return `${str(p.prize)} · Vencedor: ${str(p.winner)}${Array.isArray(p.entries) ? ` · Na roleta: ${p.entries.join(', ')}` : ''}${p.allMembers ? ' · Todos viram' : p.viewers ? ` · ${str(p.viewers)} viram` : ''}`
     case 'AUTO_POINT_RULE_UPDATED':

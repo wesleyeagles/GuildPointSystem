@@ -95,6 +95,10 @@ public class SecurityConfig {
                         // Shout no jogo pela DLL: ver/enviar so para personagem de membro aprovado (enviar: Lider/Admin).
                         .requestMatchers(HttpMethod.GET, "/api/shout/game", "/api/shout/game/sender").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/shout/game").permitAll()
+                        // Tarja no jogo (DLL 1.91.0): ver = membro aprovado; gravar/remover = Lider/Admin, pelo personagem.
+                        .requestMatchers(HttpMethod.GET, "/api/marquee/game").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/marquee/game").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/marquee/game").permitAll()
                         // Seta de marcação da guild (DLL 1.52.0): pelo nome do personagem, como o shout.
                         .requestMatchers(HttpMethod.GET, "/api/marker/game").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/marker/game").permitAll()
