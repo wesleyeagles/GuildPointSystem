@@ -57,7 +57,8 @@ public class AuctionService {
     public static final long MIN_INCREMENT = 10;
     /** Só conta bloqueada para venda no site dá lance (o vencedor não pode vender a conta com o item). */
     public static final String SELL_BLOCK_REQUIRED =
-            "Sua conta não está bloqueada para venda no site. Peça a um Líder ou Administrador para bloquear antes de dar lances.";
+            "Sua conta não está bloqueada para venda no site. Bloqueie a conta no site da Cerberus e mande a print"
+                    + " da aba Characters no canal bloqueio-de-contas do Discord: o bot atualiza o site em segundos.";
 
     /** Mesmo lote (mesmos itens, mesmas quantidades): quem esta ganhando um nao disputa o outro. */
     public static String sameLotMessage(long otherAuctionId) {

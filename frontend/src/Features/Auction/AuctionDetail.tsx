@@ -514,8 +514,9 @@ export function AuctionDetailPage() {
             <div className="auction-detail__bid">
               {sellLocked && (
                 <div className="auction-detail__notice auction-detail__notice--locked" role="status">
-                  <strong>Lance bloqueado.</strong> Sua conta não está bloqueada para venda no site. Peça a um Líder
-                  ou Administrador para bloquear a conta antes de dar lances.
+                  <strong>Lance bloqueado.</strong> Sua conta não está bloqueada para venda no site. Bloqueie a conta
+                  no site da Cerberus e mande a print da aba Characters (com Name, Guild e Char lock state visíveis)
+                  no canal bloqueio-de-contas do Discord: o bot atualiza o site em alguns segundos.
                 </div>
               )}
               {!sellLocked && sameLotWinning && (
