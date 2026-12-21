@@ -2070,6 +2070,7 @@ export const EN: Record<string, string> = {
   'Temporary Guild Drop Potion 4% + 30 emblemas vermelhos': 'Temporary Guild Drop Potion 4% + 30 red emblems',
   '+4% de drop para os personagens da guild por 3 horas.': '+4% drop for guild characters for 3 hours.',
   '1 vez a cada 72 horas.': 'Once every 72 hours.',
+  'Troca uma T5 por outro tipo de T5 (você escolhe).': 'Swaps a T5 for another T5 type (you choose).',
   'Bandeiras': 'Flags',
   'Lua': 'Moon',
   // Senha: redefinir (Líder/Admin) e trocar a própria
