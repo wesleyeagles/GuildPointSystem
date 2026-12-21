@@ -385,6 +385,31 @@ public class MemberService {
     }
 
     /**
+     * Bloqueio lido de uma print no canal do Discord (ver {@code DiscordSellBlockService}): sem checagem de cargo.
+     * {@code actorId} é a conta de quem mandou a print, ou null (log como "System"). Nunca encurta um bloqueio que já vai além de {@code until}.
+     * Devolve a data que ficou valendo.
+     */
+    @Transactional
+    public LocalDate applySellBlockFromDiscord(Long memberId, LocalDate until, Long actorId, Map<String, Object> extra) {
+        var member = memberRepository.findByIdForUpdate(memberId)
+                .orElseThrow(() -> new AppException("Membro não encontrado.", HttpStatus.NOT_FOUND));
+        requireNotDeleted(member);
+        LocalDate current = member.isBlockedForSellAccount() ? member.getBlockedForSellUntil() : null;
+        if (current != null && !current.isBefore(until)) {
+            return current;
+        }
+        member.setBlockedForSellUntil(until);
+        memberRepository.save(member);
+        var payload = new java.util.HashMap<String, Object>(extra);
+        payload.put("blocked", true);
+        payload.put("until", until.toString());
+        payload.put("source", "discord");
+        auditLogService.log(AuditLogType.MEMBER_SELL_BLOCK_CHANGED,
+                actorId != null ? memberRepository.getReferenceById(actorId) : null, member, payload);
+        return until;
+    }
+
+    /**
      * Líder/Administrador: marca o membro como "English Player" — a DLL dele passa a mostrar os painéis, avisos e
      * shouts em inglês (o idioma vai para a DLL no shout, ver {@link com.guild.app.shout.service.GameLanguage}).
      */

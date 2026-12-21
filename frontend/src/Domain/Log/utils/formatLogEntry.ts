@@ -249,7 +249,8 @@ export function formatLogDetails(log: AuditLogEntry): string {
       return p.reason ? `Motivo: ${str(p.reason)}` : ''
     case 'MEMBER_SELL_BLOCK_CHANGED':
       return p.blocked
-        ? `Conta bloqueada para venda${p.until ? ` até ${str(p.until).split('-').reverse().join('/')}` : ''}`
+        ? `Conta bloqueada para venda${p.until ? ` até ${str(p.until).split('-').reverse().join('/')}` : ''}` +
+          (p.source === 'discord' ? ` · pela print no Discord (${str(p.character)})` : '')
         : 'Bloqueio de venda removido'
     case 'MEMBER_ENGLISH_PLAYER_CHANGED':
       return p.englishPlayer ? 'Marcado como English Player (DLL em inglês)' : 'Tag English Player removida (DLL em português)'

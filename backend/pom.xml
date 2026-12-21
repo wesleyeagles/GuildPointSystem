@@ -114,6 +114,12 @@
                 </exclusion>
             </exclusions>
         </dependency>
+        <!-- Lê as prints do canal de bloqueio de contas (Claude com visão) -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>3.19.0</version>
+        </dependency>
         <dependency>
             <groupId>org.jsoup</groupId>
             <artifactId>jsoup</artifactId>

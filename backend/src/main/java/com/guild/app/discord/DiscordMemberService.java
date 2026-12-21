@@ -71,12 +71,18 @@ public class DiscordMemberService {
             return;
         }
         try {
-            jda = JDABuilder.createLight(
-                            properties.getToken(),
-                            GatewayIntent.GUILD_MEMBERS,
-                            GatewayIntent.GUILD_PRESENCES,
-                            GatewayIntent.GUILD_VOICE_STATES,
-                            GatewayIntent.GUILD_MESSAGE_REACTIONS)
+            List<GatewayIntent> intents = new ArrayList<>(List.of(
+                    GatewayIntent.GUILD_MEMBERS,
+                    GatewayIntent.GUILD_PRESENCES,
+                    GatewayIntent.GUILD_VOICE_STATES,
+                    GatewayIntent.GUILD_MESSAGE_REACTIONS));
+            String sellBlockChannel = properties.getSellBlockChannelId();
+            if (properties.isSellBlockEnabled()) {
+                // Message Content é privilegiado: só pede quando o canal de bloqueio está configurado.
+                intents.add(GatewayIntent.GUILD_MESSAGES);
+                intents.add(GatewayIntent.MESSAGE_CONTENT);
+            }
+            jda = JDABuilder.createLight(properties.getToken(), intents)
                     .enableCache(CacheFlag.ONLINE_STATUS, CacheFlag.ACTIVITY, CacheFlag.VOICE_STATE)
                     .setMemberCachePolicy(MemberCachePolicy.ALL)
                     .setChunkingFilter(ChunkingFilter.ALL)
@@ -88,6 +94,16 @@ public class DiscordMemberService {
                                 && reaction.getUserIdLong()!=reaction.getJDA().getSelfUser().getIdLong())
                             applicationEvents.publishEvent(new PartyDiscordGateway.Checkmark(
                                 reaction.getChannel().getId(),reaction.getMessageId(),reaction.getUserId()));
+                    })
+                    .addEventListeners((net.dv8tion.jda.api.hooks.EventListener) event -> {
+                        if (!properties.isSellBlockEnabled()) return;
+                        if (event instanceof net.dv8tion.jda.api.events.message.MessageReceivedEvent received
+                                && received.isFromGuild()
+                                && received.getChannel().getId().equals(sellBlockChannel.trim())) {
+                            applicationEvents.publishEvent(new DiscordSellBlockService.Post(received.getMessage()));
+                        } else if (event instanceof net.dv8tion.jda.api.events.session.ReadyEvent ready) {
+                            applicationEvents.publishEvent(new DiscordSellBlockService.Connected(ready.getJDA()));
+                        }
                     })
                     .build();
         } catch (Exception e) {

@@ -60,6 +60,10 @@ guild:
       # Empty = first server the bot is in.
       guild-id: ${DISCORD_GUILD_ID:}
       party-channel-id: ${DISCORD_PARTY_CHANNEL_ID:}
+      # Canal das prints de bloqueio de conta. So preencher depois de ligar o intent Message Content no
+      # Developer Portal: sem ele o Discord recusa o login e o bot inteiro para.
+      sell-block-channel-id: ${DISCORD_SELL_BLOCK_CHANNEL_ID:}
+      sell-block-guilds: ${DISCORD_SELL_BLOCK_GUILDS:BlackLisT,BIackLisT}
       # Role names shown in the list, in display order.
       roles: ${DISCORD_MEMBER_ROLES:Leader,Cerberus}
   sync:
@@ -70,6 +74,10 @@ guild:
     window: ${GUILD_SYNC_WINDOW:24h}
     # Contas criadas depois do prazo geral tem este tempo, a partir do cadastro, para sincronizar.
     new-account-grace: 1d
+  anthropic:
+    # Le as prints do canal de bloqueio de contas. Vazio desliga a leitura.
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${ANTHROPIC_SELL_BLOCK_MODEL:claude-haiku-5-5}
   translate:
     # Tradutor do chat (MyMemory, gratuito). Com um e-mail de contato a cota diaria sobe de ~5 mil para ~50 mil caracteres.
     mymemory-email: ${MYMEMORY_EMAIL:}
