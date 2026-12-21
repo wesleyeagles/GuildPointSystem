@@ -5,7 +5,6 @@ import {
   type ScheduleTenMinuteAlert,
 } from '@/Domain/Schedule/hooks/useScheduleAlerts'
 import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
-import { playPbHqWarningSound, playTenMinuteWarningSound } from '@/Shared/utils/notificationSound'
 import { onceAcrossTabs } from '@/Shared/utils/onceAcrossTabs'
 import './ScheduleAlert.styles.scss'
 
@@ -26,14 +25,12 @@ export function ScheduleAlertListener() {
       const key = alertDedupeKey(alert)
       if (seenInTab.current.has(key)) return
       seenInTab.current.add(key)
-      // Chega pelo WebSocket e pelo fallback local, e em todas as abas: toca uma vez só.
+      // Chega pelo WebSocket e pelo fallback local, e em todas as abas: avisa uma vez só.
       onceAcrossTabs(key, () => {
-        if (alert.eventId === 'pb-hq') playPbHqWarningSound()
-        else playTenMinuteWarningSound()
         const message = `Faltam ${alert.minutesRemaining} minutos para ${alert.label} começar`
         showToast(message, 'info', { durationMs: 12_000 })
       })
-      // O banner aparece em toda aba aberta (sem som nas demais).
+      // O banner aparece em toda aba aberta.
       setBanner(alert)
       window.setTimeout(() => setBanner(null), 12_000)
     },

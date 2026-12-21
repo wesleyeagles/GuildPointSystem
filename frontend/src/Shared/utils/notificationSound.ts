@@ -91,52 +91,6 @@ function withRunningContext(run: (ctx: AudioContext) => void) {
   }
 }
 
-/** Alarme de aviso de 10 minutos: dois bipes em onda quadrada, um pouco mais alto que o padrão. */
-export function playTenMinuteWarningSound() {
-  withRunningContext((ctx) => scheduleWarningBeeps(ctx, ctx.currentTime))
-}
-
-const PB_HQ_VOICE_URL = '/sounds/pb-hq.mp3'
-let pbHqVoice: Promise<AudioBuffer> | null = null
-
-function loadPbHqVoice(ctx: AudioContext): Promise<AudioBuffer> {
-  if (!pbHqVoice) {
-    pbHqVoice = fetch(PB_HQ_VOICE_URL)
-      .then((res) => res.arrayBuffer())
-      .then((data) => ctx.decodeAudioData(data))
-      .catch((err: unknown) => {
-        pbHqVoice = null
-        throw err
-      })
-  }
-  return pbHqVoice
-}
-
-/** Volume da voz da PB HQ (1 = original). */
-const PB_HQ_VOICE_VOLUME = 0.6
-
-/** Aviso de 10 min da PB HQ: voz → 1s → voz, sem bipes. */
-export function playPbHqWarningSound() {
-  withRunningContext((ctx) => {
-    loadPbHqVoice(ctx)
-      .then((voice) => {
-        const volume = ctx.createGain()
-        volume.gain.value = PB_HQ_VOICE_VOLUME
-        volume.connect(ctx.destination)
-        const playVoice = (at: number) => {
-          const src = ctx.createBufferSource()
-          src.buffer = voice
-          src.connect(volume)
-          src.start(at)
-        }
-        const t = ctx.currentTime + 0.05
-        playVoice(t)
-        playVoice(t + voice.duration + 1)
-      })
-      .catch(() => scheduleWarningBeeps(ctx, ctx.currentTime))
-  })
-}
-
 const PARTY_INVITE_URL = '/sounds/aceita-pt-meo.mp3'
 let partyInvite: Promise<AudioBuffer> | null = null
 
