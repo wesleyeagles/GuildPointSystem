@@ -46,6 +46,7 @@ const LOG_TYPE_LABELS: Record<AuditLogType, string> = {
   MEMBER_REGISTERED: 'Novo cadastro',
   MEMBER_ROLE_CHANGED: 'Papel alterado',
   MEMBER_DELETED: 'Conta excluída',
+  MEMBER_RESTORED: 'Conta restaurada',
   MEMBER_SUSPENDED: 'Conta suspensa',
   MEMBER_UNSUSPENDED: 'Suspensão retirada',
   MEMBER_SELL_BLOCK_CHANGED: 'Bloqueio de venda da conta',

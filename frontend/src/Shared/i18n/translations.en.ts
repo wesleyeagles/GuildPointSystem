@@ -552,6 +552,8 @@ export const EN: Record<string, string> = {
   'Conta de {0} suspensa.': "{0}'s account suspended.",
   'Conta de {0} excluída.': "{0}'s account deleted.",
   'Conta excluída': 'Account deleted',
+  'Conta restaurada': 'Account restored',
+  'Restaurar conta': 'Restore account',
   'Excluir conta': 'Delete account',
   'Excluir conta de {0}': "Delete {0}'s account",
   'Conta excluída — sem acesso ao sistema. O histórico de pontos, lances e eventos foi mantido.': 'Account deleted — no access to the system. The history of points, bids and events was kept.',

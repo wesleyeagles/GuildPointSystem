@@ -12,6 +12,7 @@ import {
   useResetPassword,
   useSuspendMember,
   useUnsuspendMember,
+  useRestoreMember,
   useUpdateMemberRole,
   useUpdateProfile,
 } from '@/Domain/Member/hooks/useMembers'
@@ -88,6 +89,7 @@ export function ProfilePage() {
   const closeDelete = useCallback(() => setConfirmDelete(false), [])
   const suspendMember = useSuspendMember()
   const unsuspendMember = useUnsuspendMember()
+  const restoreMember = useRestoreMember()
   const [confirmSuspend, setConfirmSuspend] = useState(false)
   const [suspendReason, setSuspendReason] = useState('')
   const closeSuspend = useCallback(() => setConfirmSuspend(false), [])
@@ -123,6 +125,7 @@ export function ProfilePage() {
   const requiredToDelete = ROLE_REQUIRED_TO_DELETE[profile.role]
   const canDelete = isStaff && !isOwn && !isDeleted && !!requiredToDelete && hasRole(requiredToDelete)
   const isSuspended = profile.status === 'SUSPENSO'
+  const canRestore = isStaff && isDeleted && hasRole('ADMINISTRADOR')
   const canSuspend = canDelete && profile.status === 'APROVADO'
   // Login is by email: Discord-only accounts (no email) have nothing to reset.
   const canResetPassword = canDelete && !!profile.email
@@ -182,6 +185,18 @@ export function ProfilePage() {
       showToast(`Suspensão de ${profile.nickname} retirada.`, 'success')
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Não foi possível retirar a suspensão.', 'error')
+    }
+  }
+
+  const handleRestore = async () => {
+    try {
+      const restored = await restoreMember.mutateAsync(profile.id)
+      const login = restored.email
+        ? ' Use "Redefinir senha" para ele entrar com o e-mail.'
+        : ' Ele entra de novo pelo Discord.'
+      showToast(`Conta de ${profile.nickname} restaurada.${login}`, 'success', { durationMs: 10_000 })
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Não foi possível restaurar a conta.', 'error')
     }
   }
 
@@ -335,6 +350,14 @@ export function ProfilePage() {
         {isDeleted && (
           <p className="profile-sheet__deleted" role="status">
             Conta excluída — sem acesso ao sistema. O histórico de pontos, lances e eventos foi mantido.
+            {canRestore && (
+              <>
+                {' '}
+                <Button variant="secondary" loading={restoreMember.isPending} onClick={handleRestore}>
+                  Restaurar conta
+                </Button>
+              </>
+            )}
           </p>
         )}
         {isSuspended && (

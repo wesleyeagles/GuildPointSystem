@@ -54,6 +54,7 @@ public class MemberService {
     private final DiscordMemberService discordMemberService;
     private final com.guild.app.shout.service.GameLanguage gameLanguage;
     private final PasswordEncoder passwordEncoder;
+    private final com.guild.app.log.repository.AuditLogRepository auditLogRepository;
 
     /** Temporary passwords: no look-alike characters (0/O, 1/l/I), easy to read out over Discord. */
     private static final String TEMP_PASSWORD_CHARS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -299,6 +300,45 @@ public class MemberService {
         if (wasPending) {
             webSocketPublisher.publishApprovals(Map.of("type", "PENDING_CHANGED"));
         }
+    }
+
+    /**
+     * Líder/Administrador: undoes a deletion. The member is back as APROVADO/Membro with points and history;
+     * Discord and e-mail come back from the audit log when no other account took them. The password was wiped:
+     * an e-mail account needs "Redefinir senha", a Discord account just logs in again.
+     */
+    @Transactional
+    public MemberResponse restoreAccount(Long memberId, MemberPrincipal actor) {
+        SecurityUtils.requireRole(Role.ADMINISTRADOR);
+        var member = memberRepository.findByIdForUpdate(memberId)
+                .orElseThrow(() -> new AppException("Membro não encontrado.", HttpStatus.NOT_FOUND));
+        if (member.getStatus() != MemberStatus.EXCLUIDO) {
+            throw new AppException("Esta conta não está excluída.", HttpStatus.CONFLICT);
+        }
+
+        var discordId = auditLogRepository.findLastDiscordIdOf(memberId)
+                .filter(d -> !d.isBlank() && !memberRepository.existsByDiscordId(d))
+                .orElse(null);
+        var email = auditLogRepository.findRegisteredEmailOf(memberId)
+                .filter(e -> !e.isBlank() && !memberRepository.existsByEmail(e))
+                .orElse(null);
+
+        member.setStatus(MemberStatus.APROVADO);
+        member.setDeletedAt(null);
+        member.setDiscordId(discordId);
+        member.setEmail(email);
+        memberRepository.save(member);
+
+        var payload = new java.util.HashMap<String, Object>();
+        payload.put("nickname", member.getNickname());
+        payload.put("discord", discordId != null);
+        payload.put("email", email != null);
+        auditLogService.log(AuditLogType.MEMBER_RESTORED, memberRepository.getReferenceById(actor.getId()), member,
+                payload);
+        if (discordId != null) {
+            discordMemberService.refreshAfterCommit();
+        }
+        return toResponse(member);
     }
 
     /**

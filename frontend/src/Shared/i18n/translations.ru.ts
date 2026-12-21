@@ -558,6 +558,8 @@ export const RU: Record<string, string> = {
   'Conta de {0} suspensa.': 'Аккаунт {0} заблокирован.',
   'Conta de {0} excluída.': 'Аккаунт {0} удалён.',
   'Conta excluída': 'Аккаунт удалён',
+  'Conta restaurada': 'Аккаунт восстановлен',
+  'Restaurar conta': 'Восстановить аккаунт',
   'Excluir conta': 'Удалить аккаунт',
   'Excluir conta de {0}': 'Удалить аккаунт {0}',
   'Conta excluída — sem acesso ao sistema. O histórico de pontos, lances e eventos foi mantido.': 'Аккаунт удалён — нет доступа к системе. История очков, ставок и событий сохранена.',

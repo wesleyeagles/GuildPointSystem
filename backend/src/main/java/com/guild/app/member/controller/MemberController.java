@@ -118,6 +118,12 @@ public class MemberController {
         memberService.deleteAccount(id, SecurityUtils.currentMember());
     }
 
+    /** Líder/Administrador: undo a deletion (back to APROVADO, Discord/e-mail recovered from the logs). */
+    @PostMapping("/{id}/restore")
+    public MemberResponse restoreAccount(@PathVariable Long id) {
+        return memberService.restoreAccount(id, SecurityUtils.currentMember());
+    }
+
     /** Líder/Administrador: block a member's access (everything kept) until the suspension is lifted. */
     @PostMapping("/{id}/suspend")
     public MemberResponse suspend(@PathVariable Long id, @Valid @RequestBody SuspendMemberRequest request) {

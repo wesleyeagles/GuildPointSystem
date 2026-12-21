@@ -138,6 +138,18 @@ export function useUnsuspendMember() {
   })
 }
 
+/** Líder/Administrador: undoes a deletion (back to APROVADO; Discord/e-mail recovered from the logs). */
+export function useRestoreMember() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => apiClient<Member>(`/members/${id}/restore`, { method: 'POST' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: memberKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['logs'] })
+    },
+  })
+}
+
 /** Líder/Administrador: blocks a member's account for sale through `until` (yyyy-mm-dd), or lifts it (null). */
 export function useSetSellBlock() {
   const queryClient = useQueryClient()
