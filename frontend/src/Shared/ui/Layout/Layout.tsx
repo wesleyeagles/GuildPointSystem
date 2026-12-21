@@ -19,6 +19,7 @@ import { AuctionCreatedListener } from '@/Features/Auction/AuctionCreatedListene
 import { AuctionOutbidListener } from '@/Features/Auction/AuctionOutbidListener'
 import { AuctionNavBadge } from '@/Features/Auction/components/AuctionNavBadge/AuctionNavBadge'
 import { AccountDeletedListener } from '@/Features/Auth/AccountDeletedListener'
+import { MemberNoticeListener } from '@/Features/Notice/MemberNoticeListener'
 import { PartyGameInviteListener } from '@/Features/Party/PartyGameInviteListener'
 import { ApprovalsListener } from '@/Features/Admin/Approvals/ApprovalsListener'
 import { ApprovalsNavBadge } from '@/Features/Admin/Approvals/components/ApprovalsNavBadge/ApprovalsNavBadge'
@@ -162,6 +163,7 @@ function LayoutShell() {
       <AuctionCreatedListener />
       <AuctionOutbidListener />
       <AccountDeletedListener />
+      <MemberNoticeListener />
       <PartyGameInviteListener />
       {hasRole('MODERADOR') && <ApprovalsListener />}
       {quickCreateOpen && <QuickCreateModal onClose={() => setQuickCreateOpen(false)} />}

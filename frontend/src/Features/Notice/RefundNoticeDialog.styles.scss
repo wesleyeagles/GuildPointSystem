@@ -1,0 +1,163 @@
+.refund-notice {
+  max-width: 520px;
+
+  .auth-window-bar::before { background: theme.$color-success; }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: theme.$spacing-md;
+  }
+
+  &__hero {
+    @include theme.chamfer(theme.$chamfer-md);
+    display: flex;
+    align-items: center;
+    gap: theme.$spacing-md;
+    padding: theme.$spacing-md;
+    border: 1px solid rgba(theme.$color-success, 0.35);
+    background: linear-gradient(90deg, rgba(theme.$color-success, 0.14), rgba(theme.$color-success, 0.02));
+  }
+
+  &__amount {
+    font-family: theme.$font-heading;
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    color: theme.$color-success;
+
+    small {
+      margin-left: 4px;
+      font-size: 20px;
+    }
+  }
+
+  &__hero-text {
+    font-size: theme.$font-size-base;
+    line-height: 1.35;
+    color: theme.$color-text;
+
+    span {
+      display: block;
+      font-size: 14px;
+      color: theme.$color-text-muted;
+    }
+  }
+
+  &__message {
+    margin: 0;
+    font-size: theme.$font-size-base;
+    line-height: 1.5;
+    color: theme.$color-text;
+
+    strong { color: theme.$color-amber; }
+  }
+
+  &__list-title {
+    margin-bottom: -6px;
+    font-family: theme.$font-heading;
+    font-size: theme.$font-size-heading;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: theme.$color-text-muted;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 46vh;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  &__lot {
+    @include theme.card;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: theme.$spacing-md;
+    padding: 8px theme.$spacing-md 8px 8px;
+  }
+
+  &__lot-name {
+    font-weight: 600;
+    line-height: 1.2;
+    color: theme.$color-text;
+  }
+
+  &__lot-meta {
+    margin-top: 2px;
+    font-family: theme.$font-mono;
+    font-size: 14px;
+    color: theme.$color-text-muted;
+  }
+
+  &__tag {
+    @include theme.tag(theme.$color-danger);
+    margin-left: 6px;
+    font-size: 12px;
+    font-style: normal;
+    text-transform: uppercase;
+    vertical-align: 1px;
+    border-color: rgba(theme.$color-danger, 0.4);
+  }
+
+  &__lot-points {
+    font-family: theme.$font-mono;
+    font-size: 18px;
+    white-space: nowrap;
+    color: theme.$color-success;
+  }
+
+  &__total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 6px theme.$spacing-md 0;
+    border-top: 1px solid theme.$color-border-strong;
+    font-family: theme.$font-heading;
+    font-size: theme.$font-size-ui;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: theme.$color-text-muted;
+
+    b {
+      font-family: theme.$font-mono;
+      font-size: 20px;
+      font-weight: 400;
+      letter-spacing: 0;
+      color: theme.$color-success;
+    }
+  }
+
+  &__note {
+    display: flex;
+    align-items: center;
+    gap: theme.$spacing-sm;
+    padding: theme.$spacing-sm theme.$spacing-md;
+    font-size: theme.$font-size-base;
+    color: theme.$color-text-muted;
+    border-left: 2px solid #5865f2;
+    background: rgba(88, 101, 242, 0.08);
+
+    a, b { font-weight: 600; color: #8ea1ff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    svg { flex-shrink: 0; }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: theme.$spacing-sm;
+  }
+
+  &__discord { gap: 8px; }
+}

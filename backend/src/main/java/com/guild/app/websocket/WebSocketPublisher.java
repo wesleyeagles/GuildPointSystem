@@ -108,6 +108,11 @@ public class WebSocketPublisher {
         send("/topic/account/" + memberId, payload);
     }
 
+    /** Novo aviso guardado para o membro (ex.: reembolso de leilão): o site busca e abre a janela. */
+    public void publishMemberNotice(Long memberId, Object payload) {
+        send("/topic/notices/" + memberId, payload);
+    }
+
     public void publishNews(Object payload) {
         send("/topic/news", payload);
     }
