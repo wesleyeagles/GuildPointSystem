@@ -34,6 +34,16 @@ describe('i18n', () => {
     expect(document.getElementById('a')!.textContent).toBe('Leilões')
   })
 
+  it('translates the sell-lock bid notice as the JSX breaks it across lines', () => {
+    setLanguage('en')
+    // O texto do aviso no JSX quebra em várias linhas: as quebras viram espaços antes de buscar.
+    const notice = ` Sua conta não está bloqueada para venda no site. Bloqueie a conta
+                  no site da Cerberus e mande a print da aba Characters (com Name, Guild e Char lock state visíveis)
+                  no canal bloqueio-de-contas do Discord: o bot atualiza o site em alguns segundos.`
+    expect(translateText(notice)).toContain('Your account is not locked for sale on the site.')
+    expect(translateText('Lance bloqueado.')).toBe('Bid blocked.')
+  })
+
   it('has a Russian entry for every English one', () => {
     // A string translated only to English shows up in Portuguese for Russian players.
     // Entries whose English is the source itself ("Ping", "Guild System") need no Russian.

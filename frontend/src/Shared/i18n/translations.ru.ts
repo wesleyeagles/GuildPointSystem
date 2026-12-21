@@ -746,6 +746,12 @@ export const RU: Record<string, string> = {
   'Saldo disponível insuficiente para este lance.': 'Недостаточно доступного баланса для этой ставки.',
   'Sem resposta do servidor para o lance. Verifique sua conexão.': 'Сервер не ответил на ставку. Проверьте соединение.',
   'Seu lance é o atual vencedor — você está ganhando!': 'Ваша ставка лидирует — вы побеждаете!',
+  'Lance bloqueado.': 'Ставка заблокирована.',
+  'Sua conta não está bloqueada para venda no site. Bloqueie a conta no site da Cerberus e mande a print da aba Characters (com Name, Guild e Char lock state visíveis) no canal bloqueio-de-contas do Discord: o bot atualiza o site em alguns segundos.':
+    'Продажа вашего аккаунта не запрещена на сайте. Запретите продажу аккаунта на сайте Cerberus и отправьте скриншот вкладки Characters (с видимыми Name, Guild и Char lock state) в канал bloqueio-de-contas в Discord: бот обновит сайт за несколько секунд.',
+  'Sua conta não está bloqueada para venda no site. Bloqueie a conta no site da Cerberus e mande a print da aba Characters no canal bloqueio-de-contas do Discord: o bot atualiza o site em segundos.':
+    'Продажа вашего аккаунта не запрещена на сайте. Запретите продажу аккаунта на сайте Cerberus и отправьте скриншот вкладки Characters в канал bloqueio-de-contas в Discord: бот обновит сайт за секунды.',
+  'Conta não bloqueada para venda no site': 'Продажа аккаунта на сайте не запрещена',
   ') não cobre o lance atual.': ') не покрывает текущую ставку.',
   'pts reservados:': 'очк. в резерве:',
   'Vencedor': 'Победитель',

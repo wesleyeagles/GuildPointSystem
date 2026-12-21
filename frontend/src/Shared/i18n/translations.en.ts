@@ -744,6 +744,12 @@ export const EN: Record<string, string> = {
   'Saldo disponível insuficiente para este lance.': 'Not enough available balance for this bid.',
   'Sem resposta do servidor para o lance. Verifique sua conexão.': 'No server response to the bid. Check your connection.',
   'Seu lance é o atual vencedor — você está ganhando!': 'Your bid is the current winner — you are winning!',
+  'Lance bloqueado.': 'Bid blocked.',
+  'Sua conta não está bloqueada para venda no site. Bloqueie a conta no site da Cerberus e mande a print da aba Characters (com Name, Guild e Char lock state visíveis) no canal bloqueio-de-contas do Discord: o bot atualiza o site em alguns segundos.':
+    'Your account is not locked for sale on the site. Lock the account on the Cerberus website and post a screenshot of the Characters tab (with Name, Guild and Char lock state visible) in the bloqueio-de-contas channel on Discord: the bot updates the site within a few seconds.',
+  'Sua conta não está bloqueada para venda no site. Bloqueie a conta no site da Cerberus e mande a print da aba Characters no canal bloqueio-de-contas do Discord: o bot atualiza o site em segundos.':
+    'Your account is not locked for sale on the site. Lock the account on the Cerberus website and post a screenshot of the Characters tab in the bloqueio-de-contas channel on Discord: the bot updates the site within seconds.',
+  'Conta não bloqueada para venda no site': 'Account not locked for sale on the site',
   ') não cobre o lance atual.': ") doesn't cover the current bid.",
   'pts reservados:': 'pts reserved:',
   'Vencedor': 'Winner',
