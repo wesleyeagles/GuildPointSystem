@@ -126,10 +126,12 @@ function lookup(dict: CompiledDictionary, core: string): string | null {
     const match = pattern.regex.exec(core)
     if (!match) continue
     const groups = match.groups ?? {}
-    // Placeholders often hold translatable words themselves ("Tipo {0}" → "Tipo Arma").
+    // Placeholders often hold translatable text themselves ("Tipo {0}" → "Tipo Arma",
+    // "{0} adicionou {1} ao leilão." with "5 minutos").
     return pattern.output.replace(/\{(\d+)\}/g, (_, index: string) => {
       const value = groups[`p${index}`] ?? ''
-      return dict.exact[value] ?? value
+      if (value === core || !/[A-Za-zÀ-ú]/.test(value)) return value
+      return lookup(dict, value) ?? value
     })
   }
   return null

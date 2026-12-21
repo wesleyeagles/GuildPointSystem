@@ -1,8 +1,11 @@
 package com.guild.app.common.exception;
 
 import com.guild.app.common.logging.RequestLogContext;
+import com.guild.app.shout.service.GameLanguage;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -26,18 +29,29 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    /** Rotas da DLL (com ?character=): o erro vai em inglês para os English Players. Ausente nos testes de fatia. */
+    @Autowired(required = false)
+    private GameLanguage gameLanguage;
+
     @ExceptionHandler(AppException.class)
-    public ResponseEntity<Map<String, String>> handleAppException(AppException ex) {
-        return ResponseEntity.status(ex.getStatus()).body(Map.of("message", ex.getMessage()));
+    public ResponseEntity<Map<String, String>> handleAppException(AppException ex, HttpServletRequest request) {
+        return ResponseEntity.status(ex.getStatus()).body(Map.of("message", forGame(request, ex.getMessage())));
+    }
+
+    /** A mensagem no idioma do personagem do pedido (parâmetro character das rotas da DLL); sem ele, como está. */
+    private String forGame(HttpServletRequest request, String message) {
+        if (gameLanguage == null || request == null || message == null) return message;
+        String character = request.getParameter("character");
+        return character == null || character.isBlank() ? message : gameLanguage.text(character, message);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException ex) {
+    public ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
         String message = ex.getBindingResult().getFieldErrors().stream()
                 .findFirst()
                 .map(e -> e.getDefaultMessage())
                 .orElse("Verifique os dados e tente novamente.");
-        return ResponseEntity.badRequest().body(Map.of("message", message));
+        return ResponseEntity.badRequest().body(Map.of("message", forGame(request, message)));
     }
 
     /**
@@ -86,17 +100,17 @@ public class GlobalExceptionHandler {
      * Spring Security (401/403).
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, String>> handleUnexpected(Exception ex) throws Exception {
+    public ResponseEntity<Map<String, String>> handleUnexpected(Exception ex, HttpServletRequest request) throws Exception {
         if (ex instanceof AccessDeniedException || ex instanceof AuthenticationException) throw ex;
         if (ex instanceof ErrorResponse errorResponse) {
             var status = errorResponse.getStatusCode();
             var detail = errorResponse.getBody().getDetail();
-            return ResponseEntity.status(status).body(Map.of("message", detail != null ? detail : "Requisição inválida."));
+            return ResponseEntity.status(status).body(Map.of("message", forGame(request, detail != null ? detail : "Requisição inválida.")));
         }
         log.error("Unexpected error handling the request", ex);
         var requestId = MDC.get(RequestLogContext.REQUEST_ID);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
-                "message", "Erro inesperado no servidor. Tente de novo.",
+                "message", forGame(request, "Erro inesperado no servidor. Tente de novo."),
                 "requestId", requestId != null ? requestId : ""));
     }
 }

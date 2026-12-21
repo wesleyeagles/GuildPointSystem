@@ -298,7 +298,7 @@ function RuleForm({ initial, isNew, saving, error, onSave, onCancel }: RuleFormP
         </fieldset>
         <div className="auto-points__row">
           <label>
-            Minutos antes{start ? ` de ${start}` : ''}
+            {start ? `Minutos antes de ${start}` : 'Minutos antes'}
             <input value={shoutsText} onChange={(e) => setShoutsText(e.target.value)} placeholder="12, 7, 2 (vazio = sem shout)" />
           </label>
           <label className="auto-points__grow">

@@ -55,6 +55,17 @@ describe('i18n', () => {
     expect(missing).toEqual([])
   })
 
+  it('translates the auction chat and backend messages, in English and Russian', () => {
+    setLanguage('en')
+    expect(translateText('Wesley deu um lance de 300 pts')).toBe('Wesley bid 300 pts')
+    expect(translateText('Wesley adicionou 5 minutos ao leilão.')).toBe('Wesley added 5 minutes to the auction.')
+    expect(translateText('Lista de alertas cheia.')).toBe('Alert list is full.')
+    expect(translateText('Guilds aliadas (barra de HP)')).toBe('Allied guilds (HP bar)')
+    setLanguage('ru')
+    expect(translateText('Leilão encerrado! Vencedor: Wesley com 300 pts.')).toBe('Аукцион завершён! Победитель: Wesley с 300 очк.')
+    expect(translateText('Minutos antes de 21:00')).toBe('Минут до 21:00')
+  })
+
   it('leaves Portuguese untouched while the language is pt', () => {
     expect(translateText('Leilões')).toBe('Leilões')
   })

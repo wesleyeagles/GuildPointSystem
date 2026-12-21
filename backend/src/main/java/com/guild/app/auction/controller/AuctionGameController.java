@@ -79,7 +79,7 @@ public class AuctionGameController {
         return text(character, () -> {
             var d = service.detail(id, character);
             return row(d.auction()) + "B\t" + d.available() + "\t" + now() + "\n"
-                + d.messages().stream().map(m -> "M\t" + m.atEpoch() + "\t" + m.type() + "\t" + m.text() + "\n")
+                + d.messages().stream().map(m -> "M\t" + m.atEpoch() + "\t" + m.type() + "\t" + language.text(character, m.text()) + "\n")
                     .collect(Collectors.joining())
                 + d.bids().stream().map(b -> "L\t" + b.atEpoch() + "\t" + b.amount() + "\t" + (b.tie() ? 1 : 0) + "\t"
                     + b.nickname() + "\n").collect(Collectors.joining());

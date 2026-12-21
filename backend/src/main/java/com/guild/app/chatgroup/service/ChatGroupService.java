@@ -48,6 +48,9 @@ public class ChatGroupService {
     private final ChatGroupRelay relay;
     private final Map<String, Instant> seen = new ConcurrentHashMap<>();
     private Clock clock;
+    /** Avisos do sistema ("X entrou no grupo") em inglês para os English Players; null nos testes = português. */
+    @Autowired(required = false)
+    com.guild.app.shout.service.GameLanguage language;
 
     @Autowired
     public ChatGroupService(MemberRepository members, JdbcTemplate jdbc) {
@@ -198,9 +201,13 @@ public class ChatGroupService {
         var batch = relay.since(joined, after);
         out.append(batch.cursor()).append('\n').append(rest);
         for (var m : batch.messages())
-            out.append(m.speaker().isEmpty() ? "S\t" + m.group() + "\t" + m.text() : "M\t" + m.group() + "\t" + m.speaker() + "\t" + m.text())
+            out.append(m.speaker().isEmpty() ? "S\t" + m.group() + "\t" + system(key, m.text()) : "M\t" + m.group() + "\t" + m.speaker() + "\t" + m.text())
                .append('\n');
         return out.toString();
+    }
+
+    private String system(String key, String text) {
+        return language == null ? text : language.text(key, text);
     }
 
     private boolean approved(String name) {

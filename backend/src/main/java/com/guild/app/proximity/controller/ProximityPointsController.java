@@ -6,6 +6,7 @@ import com.guild.app.proximity.service.ProximityPointsService;
 import com.guild.app.proximity.service.ProximityPointsService.AnchorOption;
 import com.guild.app.proximity.service.ProximityPointsService.CreateRequest;
 import com.guild.app.proximity.service.ProximityPointsService.Status;
+import com.guild.app.shout.service.GameLanguage;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -25,6 +26,7 @@ public class ProximityPointsController {
     private static final MediaType TEXT = new MediaType("text", "plain", StandardCharsets.UTF_8);
 
     private final ProximityPointsService service;
+    private final GameLanguage language;
 
     @GetMapping("/anchors")
     public List<AnchorOption> anchors() {
@@ -57,7 +59,7 @@ public class ProximityPointsController {
             service.report(id, character, body);
             return ResponseEntity.noContent().build();
         } catch (AppException e) {
-            return ResponseEntity.status(e.getStatus()).contentType(TEXT).body(e.getMessage());
+            return ResponseEntity.status(e.getStatus()).contentType(TEXT).body(language.text(character, e.getMessage()));
         }
     }
 }

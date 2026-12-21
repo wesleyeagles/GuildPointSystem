@@ -1,0 +1,114 @@
+# Textos que o site manda para a DLL, em inglês para os membros com a tag "English Player" (ver GameText).
+# Uma linha "português >> inglês". {0}, {1}… = valor que muda (nick, pontos). Sem tradução aqui, vai em português.
+# O site (navegador) usa outro dicionário: frontend/src/Shared/i18n/translations.en.ts.
+
+# ─── Geral ───────────────────────────────────────────────────────────────────
+Personagem sem conta aprovada no site. >> This character has no approved account on the site.
+Personagem sem conta aprovada. >> This character has no approved account.
+Personagem sem cadastro aprovado. >> This character has no approved account.
+Personagem não é de membro aprovado. >> This character does not belong to an approved member.
+Personagem inválido. >> Invalid character.
+Personagem desconhecido >> Unknown character
+Personagem não encontrado. >> Character not found.
+Membro não encontrado. >> Member not found.
+Membro não encontrado >> Member not found
+Membro ainda não aprovado. >> Member not approved yet.
+Requisição inválida. >> Invalid request.
+Erro inesperado no servidor. Tente de novo. >> Unexpected server error. Try again.
+Outra ação aconteceu ao mesmo tempo. A tela foi atualizada — tente de novo. >> Another action happened at the same time. Try again.
+Verifique os dados e tente novamente. >> Check the data and try again.
+Este campo é obrigatório. >> This field is required.
+Formato inválido. >> Invalid format.
+Tamanho inválido. >> Invalid size.
+Não autenticado. >> Not authenticated.
+Você não tem permissão para esta ação. >> You are not allowed to do this.
+Acesso negado >> Access denied
+Linhas demais. >> Too many lines.
+Lista inválida >> Invalid list
+Mapa inválido. >> Invalid map.
+Mapa sem recursos. >> Map without resources.
+Tipo inválido. >> Invalid type.
+Inventário inválido. >> Invalid inventory.
+Mensagem inválida >> Invalid message
+Sem acesso ao Mapa Geral. >> No access to the World Map.
+Guild fora do chat unificado. >> Guild is not in the unified chat.
+
+# ─── Evento (card do jogo) ───────────────────────────────────────────────────
+A senha deve ter exatamente 4 caracteres. >> The password must have exactly 4 characters.
+Muitas senhas erradas. Aguarde um minuto. >> Too many wrong passwords. Wait a minute.
+Evento não encontrado. >> Event not found.
+Senha inválida >> Wrong password
+Evento expirado >> Event expired
+Você já resgatou este evento >> You already claimed this event
+Limite diário deste objetivo atingido >> Daily limit for this objective reached
+Este evento já foi cancelado. >> This event was cancelled.
+Este evento já expirou. >> This event has expired.
+
+# ─── Leilão: erros do lance ──────────────────────────────────────────────────
+Este leilão não está em andamento. >> This auction is not running.
+Digite o valor do lance em pontos. >> Type the bid amount in points.
+Leilão não encontrado. >> Auction not found.
+Este leilão ainda não começou. >> This auction has not started yet.
+Leilão pausado pela administração: aguarde ele ser retomado. >> Auction paused by the staff: wait until it resumes.
+Este leilão não está mais aceitando lances. >> This auction no longer accepts bids.
+Tempo esgotado: o lance chegou depois do fim do leilão. >> Time is up: the bid arrived after the auction ended.
+Apenas membros aprovados podem dar lances. >> Only approved members can bid.
+Sua conta não está bloqueada para venda no site. Bloqueie a conta no site da Cerberus e mande a print da aba Characters no canal bloqueio-de-contas do Discord: o bot atualiza o site em segundos. >> Your account is not locked for sale on the site. Lock the account on the Cerberus site and post a screenshot of the Characters tab in the bloqueio-de-contas channel on Discord: the bot updates the site in seconds.
+Você já está ganhando o leilão #{0} com os mesmos itens. Só dá para disputar um leilão do mesmo lote por vez. >> You are already winning auction #{0} with the same items. You can only compete for one auction of the same lot at a time.
+Você já está com o maior lance ({0}). >> You already have the highest bid ({0}).
+Saldo disponível insuficiente: você tem {0} pts. >> Not enough available balance: you have {0} pts.
+Lance recusado: o lance atual já é {0} ({1}), maior que o seu {2}. >> Bid refused: the current bid is already {0} ({1}), higher than your {2}.
+Lance recusado: o lance mínimo é {0} (lance atual {1} + {2}), ou all-in com todo o seu saldo ({3} pts). >> Bid refused: the minimum bid is {0} (current bid {1} + {2}), or all-in with your whole balance ({3} pts).
+Lance recusado: o lance atual já é {0} ({1}). Empatar só é permitido com all-in (todo o seu saldo disponível: {2} pts). >> Bid refused: the current bid is already {0} ({1}). Tying is only allowed with all-in (your whole available balance: {2} pts).
+sem líder >> no leader
+Erro ao processar o lance. Tente novamente. >> Error processing the bid. Try again.
+
+# ─── Leilão: mensagens do sistema e dos lances ───────────────────────────────
+Leilão iniciado. >> Auction started.
+{0} iniciou o leilão. >> {0} started the auction.
+{0} pausou o leilão. Os lances voltam quando ele for retomado. >> {0} paused the auction. Bids return when it resumes.
+{0} retomou o leilão. >> {0} resumed the auction.
+{0} adicionou {1} ao leilão. >> {0} added {1} to the auction.
+1 hora >> 1 hour
+1 minuto >> 1 minute
+{0} minutos >> {0} minutes
+A administração >> The staff
+Leilão encerrado pela administração. Ninguém foi cobrado. >> Auction closed by the staff. Nobody was charged.
+Leilão encerrado pela administração. Ninguém foi cobrado e os pontos reservados foram devolvidos. >> Auction closed by the staff. Nobody was charged and the reserved points were returned.
+Lance #{0} de {1} ({2} pts) cancelado por {3}: {4}. Lance atual: {5} pts. >> Bid #{0} by {1} ({2} pts) cancelled by {3}: {4}. Current bid: {5} pts.
+EMPATE em {0} pts entre {1}. O desempate será feito por roleta aleatória em {2} segundos. >> TIE at {0} pts between {1}. The tie will be broken by a random roulette in {2} seconds.
+Leilão encerrado! Vencedor: {0} com {1} pts. >> Auction closed! Winner: {0} with {1} pts.
+Leilão encerrado sem lances. >> Auction closed with no bids.
+{0} EMPATOU (all-in) com {1} pts >> {0} TIED (all-in) with {1} pts
+{0} deu um lance de {1} pts >> {0} bid {1} pts
+
+# ─── Ready check ─────────────────────────────────────────────────────────────
+Só o líder da PT pode chamar o check. >> Only the party leader can start the check.
+A PT precisa de mais alguém. >> The party needs someone else.
+Check encerrado. >> Check closed.
+Você não está neste check. >> You are not in this check.
+
+# ─── Pontos por aproximação ──────────────────────────────────────────────────
+Membro de referência não encontrado. >> Reference member not found.
+Pedido não encontrado. >> Request not found.
+Pedido encerrado. >> Request closed.
+Personagem não é referência deste pedido. >> This character is not a reference for this request.
+Não foi possível dar os pontos. Tente de novo. >> Could not give the points. Try again.
+
+# ─── Chat de grupo (mensagens do sistema) ────────────────────────────────────
+{0} criou o grupo >> {0} created the group
+Grupo cheio ({0}) >> Group full ({0})
+Convite enviado para {0} >> Invite sent to {0}
+{0} entrou no grupo >> {0} joined the group
+{0} saiu do grupo >> {0} left the group
+{0} foi removido do grupo >> {0} was removed from the group
+
+# ─── Market, quests, CW ──────────────────────────────────────────────────────
+Preço do market não liberado para este personagem. >> Market price not enabled for this character.
+Código de item inválido. >> Invalid item code.
+Market da Cerberus indisponível agora. >> Cerberus market unavailable right now.
+Muitos pedidos de preço; aguarde um pouco. >> Too many price requests; wait a little.
+Sinal de conclusão não validado. >> Completion signal not validated.
+Nenhum membro com esse nome de personagem >> No member with this character name
+CW inválida >> Invalid CW
+Essa CW já foi pontuada. >> This CW was already scored.

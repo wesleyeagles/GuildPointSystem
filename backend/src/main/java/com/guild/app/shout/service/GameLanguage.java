@@ -8,7 +8,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -45,22 +44,13 @@ public class GameLanguage {
         return isEnglish(character) ? "en" : "pt";
     }
 
-    /** Avisos do site que a DLL mostra como vieram (ex.: erro do resgate do card de evento), em inglês. */
-    static final Map<String, String> ENGLISH = Map.ofEntries(
-        Map.entry("Personagem sem conta aprovada no site.", "This character has no approved account on the site."),
-        Map.entry("A senha deve ter exatamente 4 caracteres.", "The password must have exactly 4 characters."),
-        Map.entry("Muitas senhas erradas. Aguarde um minuto.", "Too many wrong passwords. Wait a minute."),
-        Map.entry("Evento não encontrado.", "Event not found."),
-        Map.entry("Senha inválida", "Wrong password"),
-        Map.entry("Evento expirado", "Event expired"),
-        Map.entry("Membro não encontrado.", "Member not found."),
-        Map.entry("Você já resgatou este evento", "You already claimed this event"),
-        Map.entry("Limite diário deste objetivo atingido", "Daily limit for this objective reached"));
+    /** Textos do site que a DLL mostra como vieram (erros, mensagens do leilão, chat de grupo): ver {@link GameText}. */
+    private static final GameText ENGLISH = GameText.load();
 
-    /** O aviso no idioma do personagem; sem tradução conhecida vai como está. */
+    /** O texto no idioma do personagem; sem tradução conhecida vai como está. */
     public String text(String character, String portuguese) {
         if (portuguese == null || !isEnglish(character)) return portuguese;
-        return ENGLISH.getOrDefault(portuguese.strip(), portuguese);
+        return ENGLISH.translate(portuguese);
     }
 
     /** A tag mudou: relê na próxima consulta. */
