@@ -1,4 +1,3 @@
-import { useGrMapAccess } from '@/Domain/GrMap/hooks/useGrMap'
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthContext } from '@/Features/Auth/contexts/AuthContext'
@@ -49,7 +48,6 @@ const NAV_GROUPS: { to: string; label: string; icon: NavIconName }[][] = [
   [
     { to: '/auctions', label: 'Leilões', icon: 'tag' },
     { to: '/logs', label: 'Logs', icon: 'file' },
-    { to: '/private/gr-map', label: 'Mapa 3D', icon: 'box' },
   ],
 ]
 
@@ -64,6 +62,7 @@ const HIDDEN_ITEMS = [
   // Página inicial (votação das frases): fora do menu, mas o título continua no cabeçalho.
   { to: '/', label: 'Frases' },
   { to: '/donate', label: 'Doar Disena' },
+  { to: '/private/gr-map', label: 'Mapa 3D' },
 ]
 
 /** Um item só no menu: as páginas de admin são abas dentro de /admin (AdminLayout). */
@@ -106,7 +105,6 @@ export function Layout() {
 }
 
 function LayoutShell() {
-  const grMapAccess = useGrMapAccess()
   const { logout, hasRole, user } = useAuthContext()
   const { data: member } = useCurrentMember()
   const discordBySite = useDiscordBySiteMember()
@@ -219,7 +217,7 @@ function LayoutShell() {
 
           {NAV_GROUPS.map((group, index) => (
             <div key={index} className="layout__nav-group">
-              {group.filter(item => item.to !== '/private/gr-map' || (!grMapAccess.isError && grMapAccess.data?.canView)).map((item) => (
+              {group.map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
