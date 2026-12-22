@@ -34,6 +34,14 @@ public class Member {
     @Column(nullable = false, length = 100)
     private String nickname;
 
+    /**
+     * Sem espaço no começo/fim: a DLL acha a conta pelo nome do personagem, e um espaço sobrando
+     * no nick fazia o jogo responder "sem conta aprovada" (caso zChubby, 22/12).
+     */
+    public void setNickname(String nickname) {
+        this.nickname = nickname == null ? null : nickname.strip();
+    }
+
     @Column(name = "avatar_url", length = 500)
     private String avatarUrl;
 
