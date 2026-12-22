@@ -34,6 +34,7 @@ import { LootPage } from '@/Features/Loot/Loot'
 import { AutoPointsPage } from '@/Features/AutoPoints/AutoPoints'
 import { CwAttendancePage } from '@/Features/CwAttendance/CwAttendance'
 import { LocationHistoryPage } from '@/Features/LocationHistory/LocationHistory'
+import { WanderingQuestPage } from '@/Features/WanderingQuest/WanderingQuest'
 import { MemeVideoPlayerPage } from '@/Features/MemeVideo/MemeVideoPlayer'
 import { PresenceReporter } from '@/Features/Presence/PresenceReporter'
 import './App.styles.scss'
@@ -85,6 +86,7 @@ function App() {
               {/* Sem link no menu: só pela URL. */}
               <Route element={<AdminRoute />}>
                 <Route path="onde-estava" element={<LocationHistoryPage />} />
+                <Route path="quest-wandering" element={<WanderingQuestPage />} />
               </Route>
               {/* Administração: um item no menu, uma aba por página (cada aba mantém o próprio endereço). */}
               <Route element={<ModeratorRoute />}>

@@ -1,0 +1,160 @@
+.wandering-quest {
+  display: flex;
+  flex-direction: column;
+  gap: theme.$spacing-lg;
+
+  &__muted { margin: 0 0 theme.$spacing-md; color: theme.$color-text-muted; font-size: 0.9rem; }
+
+  &__steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: theme.$spacing-lg;
+    counter-reset: none;
+  }
+}
+
+.wq-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 300px;
+  gap: theme.$spacing-md;
+  padding: theme.$spacing-md;
+  border: 1px solid theme.$color-border-strong;
+  background: theme.$color-bg-card;
+
+  &:has(.wq-step__mob) { grid-template-columns: 48px 300px minmax(0, 1fr) 300px; }
+
+  // seta para o próximo passo
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: calc(#{theme.$spacing-md} + 22px);
+    bottom: calc(-1 * #{theme.$spacing-lg});
+    width: 4px;
+    height: theme.$spacing-lg;
+    background: theme.$color-gold;
+  }
+
+  &--focus { border-color: theme.$color-danger; box-shadow: 0 0 0 1px theme.$color-danger inset; }
+
+  &__num {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    background: theme.$color-gold;
+    color: theme.$color-bg;
+    font-family: theme.$font-heading;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  &--focus &__num { background: theme.$color-danger; }
+
+  &__mob { display: flex; flex-direction: column; gap: 4px; }
+  &__approx { margin: 0; color: theme.$color-text-muted; font-size: 0.8rem; }
+
+  &__body {
+    h3 { margin: 0 0 4px; font-size: 1.25rem; color: theme.$color-text; }
+    small { color: theme.$color-text-muted; font-weight: 400; font-size: 0.75rem; margin-left: 6px; }
+    p { margin: 0 0 6px; }
+    blockquote { margin: 6px 0 0; color: theme.$color-text-muted; font-style: italic; font-size: 0.9rem; }
+  }
+
+  &__objective { font-weight: 600; font-size: 1.05rem; }
+  &--kill &__objective { color: theme.$color-danger; }
+  &--talk &__objective { color: theme.$color-equipment-weapons; }
+
+  &__rewards { display: flex; flex-direction: column; gap: theme.$spacing-sm; }
+
+  @media (max-width: 1100px) {
+    &, &:has(.wq-step__mob) { grid-template-columns: 48px minmax(0, 1fr); }
+    &__mob, &__body, &__rewards { grid-column: 2; }
+  }
+}
+
+.wq-reward {
+  display: flex;
+  align-items: center;
+  gap: theme.$spacing-sm;
+
+  &__slot {
+    position: relative;
+    flex: none;
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    background: #14141e;
+    border: 2px solid #6e6446;
+
+    b {
+      position: absolute;
+      right: 2px;
+      bottom: 0;
+      font-size: 0.9rem;
+      text-shadow: 1px 1px 0 #000;
+    }
+  }
+
+  &__name { display: block; color: theme.$color-gold; }
+  &__dest { display: block; color: theme.$color-success; font-weight: 600; }
+}
+
+.wq-extra {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: theme.$spacing-md;
+  align-items: start;
+}
+
+.mob-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  &__stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    // chão do jogo atrás do mob, para a transparência aparecer como no jogo
+    background: linear-gradient(180deg, #4d5a63 0%, #6b6150 55%, #3e4535 100%);
+    cursor: grab;
+    overflow: hidden;
+
+    canvas { display: block; width: 100%; height: 100%; }
+  }
+
+  &__status {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: theme.$color-text;
+    font-size: 0.9rem;
+  }
+
+  &__clips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    button {
+      flex: 1;
+      padding: 4px 6px;
+      background: theme.$color-bg;
+      color: theme.$color-text-muted;
+      border: 1px solid theme.$color-border-strong;
+      font: inherit;
+      font-size: 0.8rem;
+      cursor: pointer;
+
+      &.is-active { color: theme.$color-bg; background: theme.$color-primary; border-color: theme.$color-primary; }
+      &:disabled { cursor: default; opacity: 0.5; }
+    }
+  }
+
+  &__solid { display: flex; gap: 6px; align-items: center; font-size: 0.8rem; color: theme.$color-text-muted; }
+}

@@ -1,0 +1,262 @@
+[
+  {
+    "row": 4068,
+    "title": "Fearlessness and experience",
+    "objective": "Falar com o Guardian of the Abyss",
+    "kind": "talk",
+    "note": "Depois de passar pela armadilha de Elios.",
+    "text": "I don't know how they did it or why those monsters aren't bothering me... But I'm thrilled that you managed to get past such an elaborate trap! Now you'll have to talk to my rival... and I don't know how to find him. Come back when you find a clue!",
+    "rewards": [
+      {
+        "name": "Letter of Feats",
+        "count": 1,
+        "icon": "letter-of-feats.png",
+        "dest": null
+      }
+    ]
+  },
+  {
+    "row": 4069,
+    "title": "Is this the beginning?",
+    "objective": "Falar com o Wandering Old Man",
+    "kind": "talk",
+    "note": null,
+    "text": "I didn't think anyone would dare to do such a thing, I know firsthand about the treachery of Elios' traps. You're smart enough to get this special item.",
+    "rewards": [
+      {
+        "name": "Crystal of Silence",
+        "count": 1,
+        "icon": "crystal-of-silence.png",
+        "dest": null
+      }
+    ]
+  },
+  {
+    "row": 4078,
+    "title": "Searches",
+    "objective": "Voltar ao Guardian of the Abyss",
+    "kind": "talk",
+    "note": "Ele adivinha onde o viajante está.",
+    "text": "Great! You found the clue, and I can guess where the traveler is now...",
+    "rewards": [
+      {
+        "name": "Jump into the sky",
+        "count": 1,
+        "icon": "jump-into-the-sky.png",
+        "dest": "Ether"
+      }
+    ]
+  },
+  {
+    "row": 4079,
+    "title": "The Silent Observer",
+    "objective": "Matar 3 Shadow of Fear",
+    "kind": "kill",
+    "note": "Seguidores de Helios.",
+    "text": "I don't know if you're sure you're on the right track, but I need your help. Followers of Helios sometimes roam around here, and they cause a lot of problems for my business relationships. I need you to deal with them.",
+    "rewards": [
+      {
+        "name": "Fragment of Memory",
+        "count": 1,
+        "icon": "fragment-of-memory.png",
+        "dest": null
+      }
+    ],
+    "mob": "Shadow of Fear",
+    "mobCode": "06E14",
+    "model": "shadow-of-fear"
+  },
+  {
+    "row": 4080,
+    "title": "Touching the past",
+    "objective": "Falar com o Blind Seer",
+    "kind": "talk",
+    "note": "A Listener's Mask \"abre o caminho para um lugar onde as palavras não podem ser ouvidas\".",
+    "text": "Now I remember... Helios also wanted to save everyone. But the more he sought the light, the stronger his shadow became. Take care of yourself. Take the Mask of the Listener — it will open the way to a place where words cannot be heard.",
+    "rewards": [
+      {
+        "name": "Listener's Mask",
+        "count": 1,
+        "icon": "listener-s-mask.png",
+        "dest": null
+      }
+    ]
+  },
+  {
+    "row": 4149,
+    "title": "Strong doubts",
+    "objective": "Matar 1 Wandering Silence",
+    "kind": "kill",
+    "note": "No jogo ele é quase invisível: a textura (eldcroch2.DDS) tem 20% de opacidade em todos os pixels.",
+    "text": "Sometimes you have to make important choices...",
+    "rewards": [
+      {
+        "name": "Split Stone",
+        "count": 1,
+        "icon": "split-stone.png",
+        "dest": null
+      },
+      {
+        "name": "Fiery Wasteland",
+        "count": 5,
+        "icon": "fiery-wasteland.png",
+        "dest": "Vulcão"
+      }
+    ],
+    "mob": "Wandering Silence",
+    "mobCode": "940A1",
+    "model": "wandering-silence"
+  },
+  {
+    "row": 4150,
+    "title": "The flame of equilibrium",
+    "objective": "Conseguir o Elemental Catalyst e entregar ao Fiery Guardian",
+    "kind": "talk",
+    "note": "Usar o frio e a chama no momento certo.",
+    "text": "You will have to be diligent and attentive to obtain the Elemental Catalyst for me. To do this, you will need to harness the cold and the flame... and do so at a specific moment.",
+    "rewards": [
+      {
+        "name": "Heart Balance",
+        "count": 1,
+        "icon": "heart-balance.png",
+        "dest": null
+      },
+      {
+        "name": "Tunnel of disagreement",
+        "count": 5,
+        "icon": "tunnel-of-disagreement.png",
+        "dest": "Elan"
+      }
+    ]
+  },
+  {
+    "row": 4151,
+    "title": "The Gate of No Choice",
+    "objective": "Falar com o Guardian of Choice",
+    "kind": "talk",
+    "note": "Começa a charada: 1 minuto para responder.",
+    "text": "Many came with an answer, but no one heard the question. Don't give in to temptation and try to make the right choice. You will have exactly one minute to answer my riddle. We'll continue when you're ready.",
+    "rewards": [
+      {
+        "name": "Heart Balance",
+        "count": 1,
+        "icon": "heart-balance.png",
+        "dest": null
+      }
+    ]
+  },
+  {
+    "row": 4152,
+    "title": "The Gate of No Choice",
+    "objective": "Responder ao Guardian of Choice",
+    "kind": "talk",
+    "note": "\"What holds the innocent tighter than ropes?\"  1 Stigma · 2 Shame · 3 Fear",
+    "text": null,
+    "rewards": [
+      {
+        "name": "Powder of Silence",
+        "count": 1,
+        "icon": "powder-of-silence.png",
+        "dest": "Laboratório"
+      }
+    ]
+  },
+  {
+    "row": 4153,
+    "title": "Transition to the Laboratory",
+    "objective": "Falar com o Logos-01",
+    "kind": "talk",
+    "note": "O nome é esse mesmo no cliente: Logos-01 (em russo, Логос-01). Parece uma máquina do Laboratório: a recompensa é Tears of the Machine.",
+    "text": "You have progressed further than most, congratulations, although it is unlikely to change anything in a global sense. At times, it seems to me that we are all destined to drown in this endless sea of lies and rumors.",
+    "rewards": [
+      {
+        "name": "Tears of the Machine",
+        "count": 1,
+        "icon": "tears-of-the-machine.png",
+        "dest": "Ether"
+      }
+    ]
+  },
+  {
+    "row": 4426,
+    "title": "A murderous mission",
+    "objective": "Matar 250 [47] Caliana Atrock em 20 minutos",
+    "kind": "kill",
+    "note": "Se o tempo acabar: quest \"Failure\" (falar com o Guardian of the Abyss) → Patron of Integrity.",
+    "text": "You'll only have 20 minutes to prove your courage once again.",
+    "rewards": [
+      {
+        "name": "Spark of Determination",
+        "count": 1,
+        "icon": "spark-of-determination.png",
+        "dest": null
+      }
+    ],
+    "mob": "[47]Caliana Atrock",
+    "mobCode": "0570B",
+    "model": "caliana-atrock"
+  },
+  {
+    "row": 4509,
+    "title": "Where shall we go this time?",
+    "objective": "Falar com o Wanderer of Dust",
+    "kind": "talk",
+    "note": "Outra charada, sem tempo para pensar.",
+    "text": "Have you reached the end of the path? Or have you just started it? I'll ask a question, and only the right choice will decide who you are. Let me know when you're ready... there will be no time to think.",
+    "rewards": []
+  },
+  {
+    "row": 4510,
+    "title": "Riddle",
+    "objective": "Responder ao Wanderer of Dust",
+    "kind": "talk",
+    "note": "\"A mother has three children. One hides behind loud words, the other grows up in silence. And the third is born when the other two disappear. Who is the third?\"",
+    "text": null,
+    "rewards": [
+      {
+        "name": "Heart Stone",
+        "count": 1,
+        "icon": "heart-stone.png",
+        "dest": null
+      }
+    ]
+  },
+  {
+    "row": 4542,
+    "title": "Ghost Gallery",
+    "objective": "Matar 50 Guardian Slime of Distrust",
+    "kind": "kill",
+    "note": null,
+    "text": "You heard the call of these trials and yet decided to venture into the unknown.",
+    "rewards": [
+      {
+        "name": "Tear of Earth",
+        "count": 1,
+        "icon": "tear-of-earth.png",
+        "dest": null
+      }
+    ],
+    "mob": "Guardian Slime of Distrust",
+    "mobCode": "04210",
+    "model": "guardian-slime"
+  },
+  {
+    "row": 4543,
+    "title": "The Call of the Ancestors",
+    "objective": "Matar 1 Shadow of Elios",
+    "kind": "kill",
+    "note": "O texto termina com \"89/06D07/85\" (06D07 = código do Belphegor).",
+    "text": "He didn't ask to be saved. He wanted to be heard. You heard. 89/06D07/85",
+    "rewards": [
+      {
+        "name": "Pilgrim's Heart",
+        "count": 1,
+        "icon": "pilgrim-s-heart.png",
+        "dest": null
+      }
+    ],
+    "mob": "Shadow of Elios",
+    "mobCode": "93601",
+    "model": "shadow-of-elios"
+  }
+]
