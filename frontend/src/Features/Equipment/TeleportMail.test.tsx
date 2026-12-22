@@ -149,6 +149,44 @@ describe('Lote de teleportes', () => {
 })
 
 describe('Recompensa do evento', () => {
+
+  it('requires explicit closure, never sends, and retains uncertainty and duplicate protection', () => {
+    state.batches = [{ id: 'wave', sender: 'boi', state: 'uncertain', createdAt: 1,
+      letters: [{ recipient: 'Alpha', claimIds: [11], state: 'uncertain', tracking: 'x', quantity: 2, name: 'CC', itemCode: 'ipcss04' }] }]
+    render(<TeleportMailDialog allowed close={() => {}} members={members.slice(0, 2)}
+      reward={{ name: 'PB Major', claims: { Alpha: [11], Beta: [12] } }} />)
+    expect(screen.getByRole('button', { name: 'Conferir e iniciar envios' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar onda' }))
+    expect(state.control).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Manter onda aberta' }))
+    expect(state.control).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar onda' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar encerramento da onda' }))
+    expect(state.control).toHaveBeenCalledWith({ id: 'wave', action: 'close-wave' }, expect.anything())
+    expect(state.start).not.toHaveBeenCalled()
+    expect(screen.getByLabelText(/Alpha.*Confirmação incerta/)).toBeDisabled()
+  })
+  it('unblocks a fresh wave after persisted closure but never re-enables old claims', () => {
+    state.batches = [{ id: 'wave', sender: 'boi', state: 'uncertain', waveClosed: true, waveClosedAt: 2, createdAt: 1,
+      letters: [{ recipient: 'Alpha', claimIds: [11], state: 'uncertain', tracking: 'x', quantity: 2, name: 'CC', itemCode: 'ipcss04' }] }]
+    render(<TeleportMailDialog allowed close={() => {}} members={members.slice(0, 2)}
+      reward={{ name: 'PB Major', claims: { Alpha: [11], Beta: [12] } }} />)
+    expect(screen.getByRole('button', { name: 'Conferir e iniciar envios' })).toBeEnabled()
+    expect(screen.getByLabelText(/Alpha.*Confirmação incerta/)).toBeDisabled()
+    expect(screen.getByLabelText('Beta')).toBeChecked()
+    expect(screen.queryByRole('button', { name: 'Encerrar onda' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Onda encerrada manualmente/)).toBeInTheDocument()
+    expect(state.start).not.toHaveBeenCalled()
+  })
+  it('does not offer closure to unauthorized viewers or while sending', () => {
+    state.batches = [{ id: 'wave', sender: 'boi', state: 'uncertain', createdAt: 1, letters: [] }]
+    const view = render(<TeleportMailDialog allowed={false} close={() => {}} members={members} />)
+    expect(screen.queryByRole('button', { name: 'Encerrar onda' })).not.toBeInTheDocument()
+    state.batches.push({ id: 'active', sender: 'boi', state: 'running', createdAt: 2, letters: [] })
+    view.rerender(<TeleportMailDialog allowed close={() => {}} members={members} />)
+    expect(screen.getByRole('button', { name: 'Encerrar onda' })).toBeDisabled()
+  })
+
   it('shows the focus pause and separates sent, queued and uncertain claims without resending', () => {
     state.batches = [{ id: 'batch', state: 'paused', pauseReason: 'focus', sender: 'boi', createdAt: 1,
       request: { reward: { name: 'PB Major' } },

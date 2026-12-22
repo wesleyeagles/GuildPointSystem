@@ -55,3 +55,14 @@ it('revalidates event claims before any game request and refuses renamed/missing
   expect(fetch).toHaveBeenCalledTimes(2)
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject(rewardData)
 })
+
+it('closes only the selected wave without calling plan, start or the backend', async () => {
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: data.id, waveClosed: true }) })
+  vi.stubGlobal('fetch', fetch)
+  const { result } = hook()
+  await act(async () => { await result.current.control.mutateAsync({ id: data.id, action: 'close-wave' }) })
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(fetch.mock.calls[0][0]).toBe('http://127.0.0.1:15183/teleport-control')
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ id: data.id, action: 'close-wave' })
+  expect(apiClient).not.toHaveBeenCalled()
+})

@@ -52,6 +52,7 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
   const divisionKey = 'teleport-open-division'
   const [continuation, setContinuation] = useState(() => reward ? '' : localStorage.getItem(divisionKey) || '')
   const [audience, setAudience] = useState<'level50' | 'nearby'>(continuation ? 'nearby' : 'level50')
+  const [closingWave, setClosingWave] = useState('')
   const busy = useRef(false)
   const { batches, start, control, nearby } = useTeleportMail(true)
   const kinds: TeleportKind[] = reward ? ['cash499'] : ['taraven', 'ether']
@@ -117,7 +118,7 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
   }
   const recipients = eligible.filter(m => selected.includes(m.memberId) && !blocked(m.nickname))
   const active = batches.data?.batches.find(batchActive)
-  const uncertain = batches.data?.batches[0]?.state === 'uncertain'
+  const uncertain = batches.data?.batches[0]?.state === 'uncertain' && !batches.data.batches[0].waveClosed
   const valid = (!continuation || (!!source?.request && !source.divisionClosed)) && !nearby.isPending && !control.isPending &&
     sender.trim().length > 0 && sender.trim().length <= 16 && recipients.length > 0 && chosen.length > 0 &&
     chosen.every(kind => Number.isInteger(items[kind].quantity) && items[kind].quantity >= 1 && items[kind].quantity <= 255)
@@ -215,8 +216,17 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
         {(batches.error || start.error || control.error) && <p role="alert">{(batches.error || start.error || control.error)?.message}</p>}
         <Button size="sm" variant="ghost" onClick={() => void batches.refetch()}>Atualizar andamento</Button>
         {batches.data?.batches.map(batch => <details key={batch.id} open={batchActive(batch) || batch.state === 'uncertain'}>
-          <summary>{new Date(batch.createdAt * 1000).toLocaleString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })} (Brasília) · {simulation ? 'SIMULAÇÃO · ' : ''}{batch.request?.reward?.name ?? 'Teleportes'} · {batch.sender} · {states[batch.state] ?? batch.state} · {batch.letters.filter(l => l.state === 'sent').length}/{batch.letters.length} enviadas</summary>
+          <summary>{new Date(batch.createdAt * 1000).toLocaleString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })} (Brasília) · {simulation ? 'SIMULAÇÃO · ' : ''}{batch.request?.reward?.name ?? 'Teleportes'} · {batch.sender} · {batch.waveClosed ? 'Onda encerrada' : states[batch.state] ?? batch.state} · {batch.letters.filter(l => l.state === 'sent').length}/{batch.letters.length} enviadas</summary>
           {batch.error && <p role="alert">{batch.error}</p>}
+          {batch.waveClosed && <p role="status"><span>Onda encerrada manualmente</span>{batch.waveClosedAt ? ` · ${new Date(batch.waveClosedAt * 1000).toLocaleString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })} (Brasília)` : ''}. <span>Os resultados das cartas e a proteção contra duplicatas foram preservados.</span></p>}
+          {allowed && !batch.waveClosed && ['completed', 'cancelled', 'uncertain'].includes(batch.state) && <div className="teleport-mail__selection">
+            {closingWave === batch.id ? <>
+              <p>Encerrar esta onda para iniciar outra? Cartas incertas não serão confirmadas nem reenviadas. Recompensas já reservadas continuam protegidas.</p>
+              <Button size="sm" disabled={!!active || start.isPending || control.isPending} onClick={() => control.mutate({ id: batch.id, action: 'close-wave' }, { onSuccess: () => { setClosingWave(''); setConfirmedUncertain(false); setSubmitted(false) } })}>Confirmar encerramento da onda</Button>
+              <Button size="sm" variant="ghost" disabled={control.isPending} onClick={() => setClosingWave('')}>Manter onda aberta</Button>
+            </> : <Button size="sm" disabled={!!active || start.isPending || control.isPending} onClick={() => setClosingWave(batch.id)}>Encerrar onda</Button>}
+          </div>}
+
           {batch.state === 'planned' && <Button size="sm" variant="danger" disabled={control.isPending} onClick={() => control.mutate({ id: batch.id, action: 'cancel' })}>Cancelar reserva</Button>}
           <ul>{batch.letters.map(letter => <li key={letter.tracking}><strong>{letter.recipient}</strong> · {letter.quantity}× {letter.name} <code>{letter.itemCode}</code> · <LetterStatus state={batch.state === 'planned' ? 'reserved' : letter.state} />{letter.sentAt ? ` · ${new Date(letter.sentAt * 1000).toLocaleTimeString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })}` : ''}</li>)}</ul>
         </details>)}

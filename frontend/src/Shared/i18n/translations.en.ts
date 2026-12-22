@@ -2856,4 +2856,12 @@ export const EN: Record<string, string> = {
   'Relics': 'Relics',
   'Preview': 'Preview',
   'Shout': 'Shout',
+  "Onda encerrada": "Wave closed",
+  "Onda encerrada manualmente": "Wave closed manually",
+  "Os resultados das cartas e a proteção contra duplicatas foram preservados.": "Mail outcomes and duplicate protection have been preserved.",
+  "Encerrar onda": "Close wave",
+  "Confirmar encerramento da onda": "Confirm closing the wave",
+  "Manter onda aberta": "Keep wave open",
+  "Encerrar esta onda para iniciar outra? Cartas incertas não serão confirmadas nem reenviadas. Recompensas já reservadas continuam protegidas.": "Close this wave to begin another? Uncertain mail will not be confirmed or resent. Reserved rewards remain protected.",
+  "Finalize ou cancele os envios ativos antes de encerrar a onda.": "Finish or cancel active sends before closing the wave.",
 }

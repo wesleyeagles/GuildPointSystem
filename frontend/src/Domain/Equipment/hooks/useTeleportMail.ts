@@ -7,7 +7,7 @@ export interface EventReward { name: string; claims: Record<string, number[]> }
 export interface RewardRecipients { name: string; recipients: { memberId: number; nickname: string; claimIds: number[] }[] }
 export interface TeleportRequest { id: string; sender: string; subject?: string; recipients: string[]; items: { kind: TeleportKind; quantity: number }[]; reward?: EventReward; continuationOf?: string }
 export interface TeleportLetter { kind?: TeleportKind; subject?: string; recipient: string; name: string; itemCode: string; quantity: number; state: string; tracking: string; claimIds?: number[]; sentAt?: number }
-export interface TeleportBatch { id: string; sender: string; state: string; control: string | null; pauseReason?: string | null; error: string | null; createdAt: number; request?: TeleportRequest; letters: TeleportLetter[]; divisionClosed?: boolean }
+export interface TeleportBatch { id: string; sender: string; state: string; control: string | null; pauseReason?: string | null; error: string | null; createdAt: number; request?: TeleportRequest; letters: TeleportLetter[]; divisionClosed?: boolean; waveClosed?: boolean; waveClosedAt?: number }
 const key = ['teleport-mail']
 const terminal = new Set(['completed', 'cancelled', 'uncertain'])
 export function batchActive(batch: TeleportBatch) { return !terminal.has(batch.state) && batch.state !== 'planned' }
@@ -42,7 +42,7 @@ export function useTeleportMail(open: boolean) {
     await request<TeleportBatch>('teleport-plan', data)
     return request<TeleportBatch>('teleport-start', { id: data.id })
   }, retry: false, onSettled: () => { void queries.invalidateQueries({ queryKey: key }) } })
-  const control = useMutation({ mutationFn: (data: { id: string; action: 'pause' | 'resume' | 'cancel' | 'close-division' }) => request<TeleportBatch>('teleport-control', data),
+  const control = useMutation({ mutationFn: (data: { id: string; action: 'pause' | 'resume' | 'cancel' | 'close-division' | 'close-wave' }) => request<TeleportBatch>('teleport-control', data),
     retry: false, onSettled: () => { void queries.invalidateQueries({ queryKey: key }) } })
   const nearby = useMutation({ mutationFn: (sender: string) => request<{ sender: string; capturedAt: number; names: string[] }>('teleport-nearby', { sender }), retry: false })
   return { batches, start, control, nearby }
