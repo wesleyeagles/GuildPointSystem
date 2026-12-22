@@ -2850,4 +2850,12 @@ export const RU: Record<string, string> = {
   'Preview': 'Предпросмотр',
   'Shout': 'Шаут',
   'AFK ·': 'AFK ·',
+  "Onda encerrada": "Волна закрыта",
+  "Onda encerrada manualmente": "Волна закрыта вручную",
+  "Os resultados das cartas e a proteção contra duplicatas foram preservados.": "Результаты писем и защита от повторных отправок сохранены.",
+  "Encerrar onda": "Закрыть волну",
+  "Confirmar encerramento da onda": "Подтвердить закрытие волны",
+  "Manter onda aberta": "Оставить волну открытой",
+  "Encerrar esta onda para iniciar outra? Cartas incertas não serão confirmadas nem reenviadas. Recompensas já reservadas continuam protegidas.": "Закрыть эту волну, чтобы начать другую? Письма с неопределённым статусом не будут подтверждены или отправлены повторно. Зарезервированные награды остаются защищёнными.",
+  "Finalize ou cancele os envios ativos antes de encerrar a onda.": "Завершите или отмените активные отправки перед закрытием волны.",
 }
