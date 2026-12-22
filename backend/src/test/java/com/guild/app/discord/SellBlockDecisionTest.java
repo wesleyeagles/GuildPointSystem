@@ -73,6 +73,16 @@ class SellBlockDecisionTest {
     }
 
     @Test
+    void toleratesOneMisreadLetterInTheGuild() {
+        // Leitura real de 22/12: "BlackLisT" saiu como "BlackListT".
+        assertThat(decide(row("ILSA", "BlackListT", "2027-01-14")).targets()).hasSize(1);
+        assertThat(decide(row("ILSA", "BlackLis", "2027-01-14")).targets()).hasSize(1);
+        // Duas letras de diferença ou outra guild continuam recusadas.
+        assertThat(decide(row("ILSA", "BlackListTT", "2027-01-14")).targets()).isEmpty();
+        assertThat(decide(row("ILSA", "EMBER", "2027-01-14")).targets()).isEmpty();
+    }
+
+    @Test
     void unknownCharacter() {
         assertThat(decide(row("SkandalouZ", "BlackLisT", "2027-01-01")).problems()).singleElement()
                 .asString().contains("nenhum membro");

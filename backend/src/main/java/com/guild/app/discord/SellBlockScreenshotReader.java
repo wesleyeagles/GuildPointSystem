@@ -48,8 +48,9 @@ public class SellBlockScreenshotReader {
             kills, deaths and a last column about the sale lock. That last column comes in two layouts:
             - "Char lock state": e.g. "Web sell locked to Dec 24, 2026" -> 2026-12-24
             - "State of prohibition of sale": e.g. "The sale is blocked until December 21, 2026." -> 2026-12-21
-            Transcribe names exactly: game names mix upper and lower case and may use a capital I where an l
-            would be expected (e.g. "BIackLisT"), so copy each letter as shown. If the image is not this table,
+            Transcribe names exactly, letter by letter: game names mix upper and lower case (e.g. "BlackLisT",
+            "zChubby") and may use a capital I where an l would be expected (e.g. "BIackLisT"). Never add,
+            drop or repeat a letter to make a name look more like a real word. If the image is not this table,
             set characterTable to false and return no rows.""";
 
     private final AnthropicClient client;

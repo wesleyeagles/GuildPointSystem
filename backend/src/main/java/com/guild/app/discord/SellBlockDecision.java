@@ -53,7 +53,7 @@ final class SellBlockDecision {
                 continue;
             }
             String guild = row.guild() == null ? "" : row.guild().trim();
-            if (allowedGuilds.stream().noneMatch(g -> normalize(g).equals(normalize(guild)))) {
+            if (allowedGuilds.stream().noneMatch(g -> sameGuild(g, guild))) {
                 problems.add(character + ": a guild na print é " + (guild.isEmpty() ? "nenhuma" : guild)
                         + ", não a nossa.");
                 continue;
@@ -67,6 +67,31 @@ final class SellBlockDecision {
             for (Member account : accounts) targets.add(new Target(account, until, character));
         }
         return new Result(targets, problems);
+    }
+
+    /**
+     * A leitura às vezes erra uma letra no nome da guild ("BlackListT" no lugar de "BlackLisT"): aceita até uma
+     * letra trocada, sobrando ou faltando, só em nomes com 6 letras ou mais. O membro já é conferido pelo nick.
+     */
+    static boolean sameGuild(String expected, String read) {
+        String a = normalize(expected), b = normalize(read);
+        if (a.equals(b)) return true;
+        return a.length() >= 6 && distance(a, b) <= 1;
+    }
+
+    /** Distância de edição (Levenshtein). */
+    private static int distance(String a, String b) {
+        int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+            }
+            int[] t = prev; prev = cur; cur = t;
+        }
+        return prev[b.length()];
     }
 
     /** Sem caixa e sem espaços; I/l e 0/O se confundem na leitura e nos nomes do jogo. */
