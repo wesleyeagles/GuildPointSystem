@@ -101,6 +101,11 @@ class EnemyRadarTest {
         String seen = report(adminNick, 6, VITALS + "\nL\t1\t0\t0");
         assertTrue(seen.contains("X\tJudas\tBetrayed\t3,110,-220\t"), seen);
         assertFalse(seen.contains("Pik") || seen.contains("Fake"), seen);
+        // O Moderador também recebe os pontos vermelhos (22/12), mesmo sem ver o Mapa Geral.
+        String moderatorNick = nick("Mod");
+        member(moderatorNick, "MODERADOR");
+        String moderator = report(moderatorNick, 6, VITALS + "\nL\t1\t0\t0");
+        assertTrue(moderator.contains("X\tJudas\tBetrayed\t3,110,-220\t"), moderator);
         // DLL antiga (fx=5) não recebe as linhas novas, que ela recusaria.
         String old = report(otherNick, 5, VITALS + "\nL\t1\t0\t0");
         assertFalse(old.contains("W\t") || old.contains("X\t"), old);

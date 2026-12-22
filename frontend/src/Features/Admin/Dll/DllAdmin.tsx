@@ -11,6 +11,7 @@ import { AllyGuildSettings } from './AllyGuildSettings'
 import { EnemyRadarSettings } from './EnemyRadarSettings'
 import { AllyInfoSettings } from './AllyInfoSettings'
 import { MemeVideoSettings } from './MemeVideoSettings'
+import { GameAdSettings } from './GameAdSettings'
 import { ArrowSizeSettings } from './ArrowSizeSettings'
 import { RouletteSettings } from './RouletteSettings'
 import { DllConnections } from './DllConnections'
@@ -235,6 +236,7 @@ export function DllAdminPage() {
       <AllyInfoSettings />
 
       <MemeVideoSettings />
+      <GameAdSettings />
 
       <RouletteSettings />
 

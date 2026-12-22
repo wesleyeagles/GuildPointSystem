@@ -97,6 +97,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/shout/game").permitAll()
                         // Tarja no jogo (DLL 1.91.0): ver = membro aprovado; gravar/remover = Lider/Admin, pelo personagem.
                         .requestMatchers(HttpMethod.GET, "/api/marquee/game").permitAll()
+                        // AD no jogo (DLL 1.94.0): o que esta tocando e o MP4.
+                        .requestMatchers(HttpMethod.GET, "/api/ads/game", "/api/ads/game/*/file").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/marquee/game").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/marquee/game").permitAll()
                         // Seta de marcação da guild (DLL 1.52.0): pelo nome do personagem, como o shout.

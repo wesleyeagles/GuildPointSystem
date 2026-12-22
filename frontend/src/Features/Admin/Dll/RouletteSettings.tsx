@@ -8,7 +8,7 @@ import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
 const MAX_ENTRIES = 40
 const MAX_PRIZE = 60
 
-type Chosen = { id: number; nickname: string }
+export type Chosen = { id: number; nickname: string }
 
 function result(r: SentRoulette) {
   if (r.spinning) return 'girando...'
@@ -20,8 +20,8 @@ function audience(r: SentRoulette) {
   return r.viewers.length === 1 ? `só ${r.viewers[0]} vê` : `${r.viewers.length} veem`
 }
 
-/** Lista de membros com busca: chips com ✕ e sugestões pelo nick. */
-function MemberPicker({ label, placeholder, picked, onChange, max, disabled }: {
+/** Lista de membros com busca: chips com ✕ e sugestões pelo nick (também usada no AD do jogo). */
+export function MemberPicker({ label, placeholder, picked, onChange, max, disabled }: {
   label: string
   placeholder: string
   picked: Chosen[]

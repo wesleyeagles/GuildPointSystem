@@ -82,6 +82,10 @@ class ShoutTest {
         mvc.perform(get("/api/shout/game/sender").param("character", moderatorNick)).andExpect(status().isNotFound());
         mvc.perform(get("/api/shout/game/sender").param("character", memberNick)).andExpect(status().isNotFound());
         mvc.perform(get("/api/shout/game/sender")).andExpect(status().isNotFound());
+        // Moderador ou acima: a DLL 1.93.0 mostra a opção dos pontos inimigos no mapa.
+        mvc.perform(get("/api/shout/game/sender").param("character", adminNick)).andExpect(header().string("X-Cerberus-Staff", "1"));
+        mvc.perform(get("/api/shout/game/sender").param("character", moderatorNick)).andExpect(header().string("X-Cerberus-Staff", "1"));
+        mvc.perform(get("/api/shout/game/sender").param("character", memberNick)).andExpect(header().string("X-Cerberus-Staff", "0"));
 
         shout(memberNick, "oi").andExpect(status().isForbidden());
         shout(moderatorNick, "oi").andExpect(status().isForbidden());

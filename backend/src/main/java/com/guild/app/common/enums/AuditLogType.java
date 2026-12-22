@@ -62,7 +62,10 @@ public enum AuditLogType {
     AUTO_POINT_RULE_UPDATED,
     MAP_OVERVIEW_VIEWER_UPDATED,
     MARQUEE_UPDATED,
-    MARQUEE_REMOVED;
+    MARQUEE_REMOVED,
+    GAME_AD_UPLOADED,
+    GAME_AD_PLAYED,
+    GAME_AD_DELETED;
 
     public boolean isEquipmentPrivate() {
         return this == EQUIPMENT_CHANGED || this == EQUIPMENT_CATALOG_IMPORTED;

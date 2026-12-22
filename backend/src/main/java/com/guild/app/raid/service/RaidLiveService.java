@@ -282,7 +282,8 @@ public class RaidLiveService {
      * pula o próprio) e "B<TAB>nick<TAB>mapa,x,z<TAB>idade" de cada bandeira da guild. fx=6: também as guilds
      * inimigas ("W") e os inimigos vistos ("X"); fx=7: também as guilds aliadas ("A"), ver
      * {@link EnemyRadarService#gameLines(boolean, boolean)}. Os pontos vermelhos ("X") só para quem vê o Mapa Geral
-     * (Líder/Admin e a lista do Admin, {@link MapOverviewService#canView}); os outros recebem só as guilds ("W").
+     * (Líder/Admin e a lista do Admin) e para o Moderador ({@link MapOverviewService#seesEnemyDots}); os outros
+     * recebem só as guilds ("W").
      */
     private String guildLines(Instant now, int fx, Long self, Position here, String character) {
         String out = fx >= 6 ? guildLines(now) + enemies.gameLines(fx >= 7, seesEnemies(character)) : guildLines(now);
@@ -291,7 +292,7 @@ public class RaidLiveService {
 
     private boolean seesEnemies(String character) {
         MapOverviewService service = overview.getIfAvailable();
-        return service != null && service.canView(character);
+        return service != null && service.seesEnemyDots(character);
     }
 
     /**

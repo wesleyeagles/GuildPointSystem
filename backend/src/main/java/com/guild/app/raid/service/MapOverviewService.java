@@ -76,6 +76,27 @@ public class MapOverviewService {
         return true;
     }
 
+    private final java.util.Map<String, Long> moderatorUntil = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Pontos vermelhos no mapa M (linhas "X" do status): quem vê o Mapa Geral e também o Moderador (22/12). O Mapa
+     * Geral continua só Líder/Admin e a lista do Admin. O Moderador fica guardado 30 s, como o Líder/Admin.
+     */
+    public boolean seesEnemyDots(String character) {
+        if (canView(character)) return true;
+        if (character == null || character.isBlank() || character.length() > 32) return false;
+        String key = character.strip().toLowerCase(java.util.Locale.ROOT);
+        long now = System.currentTimeMillis();
+        Long until = moderatorUntil.get(key);
+        if (until != null && until > now) return true;
+        boolean moderator = members.findByGameCharacter(character.strip()).stream()
+            .anyMatch(m -> eligible(m) && m.getRole().isAtLeast(Role.MODERADOR));
+        if (!moderator) return false;
+        if (moderatorUntil.size() > 500) moderatorUntil.clear();
+        moderatorUntil.put(key, now + 30_000);
+        return true;
+    }
+
     private boolean leader(String character) {
         if (character == null || character.isBlank() || character.length() > 32) return false;
         return members.findByGameCharacter(character.strip()).stream().anyMatch(m -> eligible(m) && m.getRole().isAtLeast(Role.ADMINISTRADOR));

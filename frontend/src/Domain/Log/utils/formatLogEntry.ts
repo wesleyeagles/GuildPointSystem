@@ -22,6 +22,9 @@ const LOG_TYPE_LABELS: Record<AuditLogType, string> = {
   MAP_OVERVIEW_VIEWER_UPDATED: 'Lista do Mapa Geral alterada',
   MARQUEE_UPDATED: 'Tarja no jogo',
   MARQUEE_REMOVED: 'Tarja no jogo removida',
+  GAME_AD_UPLOADED: 'AD do jogo enviado',
+  GAME_AD_PLAYED: 'AD tocado no jogo',
+  GAME_AD_DELETED: 'AD do jogo apagado',
   DLL_RELEASED: 'Nova versão da DLL',
   PARTY_QUEUE_UPDATED: 'Fila de PT atualizada',
   ROTATION_UPDATED: 'Rotação atualizada',
@@ -128,6 +131,10 @@ export function formatLogDetails(log: AuditLogEntry): string {
       return `${str(p.video)}${p.start ? ` (a partir de ${str(p.start)} s)` : ''}`
     case 'MARQUEE_UPDATED':
       return `${p.playing ? 'Passando' : 'Parada'}: ${str(p.text)}`
+    case 'GAME_AD_UPLOADED':
+    case 'GAME_AD_PLAYED':
+    case 'GAME_AD_DELETED':
+      return str(p.name)
     case 'MARQUEE_REMOVED':
       return str(p.text)
     case 'ROULETTE_SPUN':

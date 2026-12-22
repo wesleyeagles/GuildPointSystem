@@ -72,6 +72,13 @@ public class ShoutService {
             .max(Comparator.comparing(Member::getRole));
     }
 
+    /** Moderador, Administrador ou Líder aprovado: vê os pontos inimigos no mapa e a opção de escondê-los. */
+    public boolean staff(String character) {
+        if (character == null || character.isBlank() || character.length() > 32) return false;
+        return members.findByGameCharacter(character.strip()).stream()
+            .anyMatch(m -> eligible(m) && m.getRole().isAtLeast(Role.MODERADOR));
+    }
+
     public synchronized Shout send(String character, String text) {
         Member actor = sender(character).orElseThrow(() ->
             new AppException("Só o Líder e os Administradores podem dar shout.", HttpStatus.FORBIDDEN));

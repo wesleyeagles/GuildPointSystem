@@ -29,6 +29,8 @@ public class ShoutController {
     /** Seta de marcação da guild: tamanho em % e cor RRGGBB (lido pela DLL 1.52.0+). */
     public static final String MARKER_ARROW_HEADER = "X-Cerberus-Marker-Arrow";
     public static final String MARKER_COLOR_HEADER = "X-Cerberus-Marker-Color";
+    /** No /sender: "1" = personagem de Moderador, Administrador ou Líder (lido pela DLL 1.93.0+). */
+    public static final String STAFF_HEADER = "X-Cerberus-Staff";
 
     private final ShoutService service;
     private final DllDisplaySettingsService display;
@@ -36,6 +38,7 @@ public class ShoutController {
     private final GameLanguage language;
     private final com.guild.app.pbstatus.PbStatusService pbStatus;
     private final com.guild.app.marquee.MarqueeService marquee;
+    private final com.guild.app.gamead.GameAdService gameAds;
 
     /**
      * "id&lt;TAB&gt;autor&lt;TAB&gt;mensagem"; 204 = nenhum shout ativo para este personagem. Toda DLL no mundo
@@ -55,6 +58,8 @@ public class ShoutController {
         headers.set(MARKER_COLOR_HEADER, arrows.markerColor());
         // Tarja no jogo: a DLL 1.91.0+ pede a tarja só quando esta versão muda (0 = nenhuma).
         headers.set(com.guild.app.marquee.MarqueeService.VERSION_HEADER, Long.toString(marquee.version()));
+        // AD no jogo: a DLL 1.94.0+ pede o AD só quando esta versão muda (0 = nada tocando).
+        headers.set(com.guild.app.gamead.GameAdService.VERSION_HEADER, Long.toString(gameAds.version()));
         if (character != null && !character.isBlank()) headers.set(GameLanguage.HEADER, language.code(character));
         // Kbase dos PBs: este membro le a pagina do PC dele e manda (DLL 1.86.0+; as antigas ignoram).
         if (pbStatus.claimRelay(character, true)) headers.set(com.guild.app.pbstatus.PbStatusService.RELAY_HEADER, "1");
@@ -63,11 +68,14 @@ public class ShoutController {
             .orElseGet(() -> ResponseEntity.noContent().headers(headers).build());
     }
 
-    /** Se a DLL mostra o botão de shout: 204 = personagem de Líder/Administrador, 404 = não. */
+    /**
+     * Se a DLL mostra o botão de shout: 204 = personagem de Líder/Administrador, 404 = não. {@link #STAFF_HEADER}
+     * diz se é Moderador ou acima (a DLL 1.93.0 mostra a opção dos pontos inimigos no mapa).
+     */
     @GetMapping("/sender")
     public ResponseEntity<Void> sender(@RequestParam(required = false) String character) {
-        return service.sender(character).isPresent()
-            ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+        var response = service.sender(character).isPresent() ? ResponseEntity.noContent() : ResponseEntity.status(404);
+        return response.header(STAFF_HEADER, service.staff(character) ? "1" : "0").build();
     }
 
     /** Envia o shout: 204 = enviado; 403 sem permissão, 400 mensagem inválida, 409 aguarde. */

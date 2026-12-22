@@ -23,8 +23,8 @@ spring:
     locations: classpath:db/migration
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 21MB  # AD no jogo: MP4 de até 20 MB (GameAdService.MAX_BYTES)
+      max-request-size: 22MB
 server:
   port: 8080
   compression:

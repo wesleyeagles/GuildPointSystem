@@ -1,0 +1,163 @@
+import { useRef, useState, type FormEvent } from 'react'
+import {
+  useDeleteGameAd,
+  useGameAds,
+  usePlayGameAd,
+  useUploadGameAd,
+  type GameAdView,
+} from '@/Domain/GameAd/hooks/useGameAds'
+import { Button } from '@/Shared/ui/components/Button/Button'
+import { MemberPicker, type Chosen } from './RouletteSettings'
+import { Panel } from '@/Shared/ui/components/Panel/Panel'
+import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
+
+function megabytes(bytes: number) {
+  return `${(bytes / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+}
+
+function when(iso: string) {
+  return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+}
+
+/**
+ * Admin/Líder: sobe um MP4 e toca no canto esquerdo da tela de todos os membros online (DLL 1.94.0+), com som e
+ * sem botão de fechar. "English Player" não recebe.
+ */
+export function GameAdSettings() {
+  const { data } = useGameAds()
+  if (!data?.canManage) return null
+  return <GameAdPanel view={data} />
+}
+
+function GameAdPanel({ view }: { view: GameAdView }) {
+  const { showToast } = useAppToast()
+  const upload = useUploadGameAd()
+  const play = usePlayGameAd()
+  const remove = useDeleteGameAd()
+  const [file, setFile] = useState<File | null>(null)
+  const [name, setName] = useState('')
+  const [allMembers, setAllMembers] = useState(true)
+  const [audience, setAudience] = useState<Chosen[]>([])
+  const canPlay = allMembers || audience.length > 0
+  const who = allMembers ? 'todos no jogo' : audience.length === 1 ? audience[0].nickname : `${audience.length} membros`
+  const input = useRef<HTMLInputElement>(null)
+  const fail = (err: unknown) => showToast(err instanceof Error ? err.message : 'Não foi possível.', 'error')
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!file) return
+    if (file.size > view.maxBytes) {
+      showToast(`O vídeo pode ter no máximo ${megabytes(view.maxBytes)}.`, 'error')
+      return
+    }
+    upload.mutate({ file, name }, {
+      onSuccess: () => {
+        showToast('AD guardado. Agora é só tocar.', 'success')
+        setFile(null)
+        setName('')
+        if (input.current) input.current.value = ''
+      },
+      onError: fail,
+    })
+  }
+
+  const playing = view.playing
+
+  return (
+    <Panel title="AD no jogo" code={`${view.ads.length}`} className="market-watch">
+      <p className="dll-admin__muted">
+        Toca um vídeo MP4 pequeno no canto esquerdo da tela de todos os membros que estão no jogo (DLL 1.94.0 ou mais
+        nova), com som e sem botão de fechar, para todos ou só para a lista que você escolher. Quem tem a tag English
+        Player não recebe, nem estando na lista. Quem entrar no jogo mais de
+        2 minutos depois do "Tocar agora" não vê. Até {megabytes(view.maxBytes)}; vídeo curto e leve (360p) chega mais
+        rápido para todos.
+      </p>
+
+      {playing && (
+        <p className="dll-admin__muted">
+          {playing.live ? 'Tocando agora' : 'Último'}: <strong>{playing.name}</strong>
+          {' '}· {playing.startedBy ?? '?'} · {when(playing.startedAt)}
+          {' '}· {playing.allMembers ? 'todos os membros' : `para ${playing.audience.join(', ')}`}
+        </p>
+      )}
+
+      <form className="market-watch__form" onSubmit={submit}>
+        <input
+          ref={input}
+          className="chat-translator__search"
+          type="file"
+          accept="video/mp4,.mp4"
+          aria-label="Arquivo MP4 do AD"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+        <input
+          className="chat-translator__search market-watch__field--item"
+          placeholder="Nome (opcional)"
+          aria-label="Nome do AD"
+          maxLength={120}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Button size="sm" type="submit" loading={upload.isPending} disabled={!file}>Enviar MP4</Button>
+      </form>
+
+      <h4 className="chat-glossary__heading">Quem vê ({allMembers ? 'todos' : audience.length})</h4>
+      <div className="market-watch__form roulette__row">
+        <MemberPicker
+          label="Adicionar quem vê o AD"
+          placeholder="Adicionar quem vê (nick)"
+          picked={audience}
+          onChange={setAudience}
+          max={200}
+          disabled={allMembers}
+        />
+        {audience.length > 0 && !allMembers && (
+          <Button size="sm" variant="ghost" type="button" onClick={() => setAudience([])}>Limpar</Button>
+        )}
+        <label className="dll-admin__filter">
+          <input type="checkbox" checked={allMembers} onChange={(e) => setAllMembers(e.target.checked)} />
+          Todos os membros
+        </label>
+      </div>
+
+      {view.ads.length > 0 && (
+        <>
+          <h4 className="chat-glossary__heading">ADs guardados</h4>
+          <ul className="market-watch__alerts">
+            {view.ads.map((ad) => (
+              <li key={ad.id}>
+                <strong>{ad.name}</strong>
+                {' '}<span className="dll-admin__muted">· {megabytes(ad.size)} · {ad.uploadedBy ?? '?'} · {when(ad.createdAt)}</span>
+                {' '}
+                <Button
+                  size="sm"
+                  loading={play.isPending && play.variables?.id === ad.id}
+                  disabled={!canPlay}
+                  title={canPlay ? undefined : 'Escolha quem vê ou marque Todos os membros'}
+                  onClick={() => play.mutate({ id: ad.id, allMembers, memberIds: allMembers ? [] : audience.map((m) => m.id) }, {
+                    onSuccess: () => showToast(`"${ad.name}" tocando para ${who}.`, 'success'),
+                    onError: fail,
+                  })}
+                >
+                  Tocar agora
+                </Button>
+                {' '}
+                <Button
+                  size="sm"
+                  variant="danger"
+                  loading={remove.isPending && remove.variables === ad.id}
+                  onClick={() => {
+                    if (!window.confirm(`Apagar o AD "${ad.name}"?`)) return
+                    remove.mutate(ad.id, { onError: fail })
+                  }}
+                >
+                  Apagar
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Panel>
+  )
+}
