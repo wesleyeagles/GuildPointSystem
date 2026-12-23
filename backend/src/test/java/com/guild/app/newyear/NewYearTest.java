@@ -150,6 +150,33 @@ class NewYearTest {
     }
 
     @Test
+    void memberNearAnEmptySpotErasesTheGhostMob() {
+        EventMobService mobs = new EventMobService();
+        Instant t0 = Instant.parse("2026-12-23T20:00:00Z");
+        mobs.clock = Clock.fixed(t0, ZoneOffset.UTC);
+        mobs.seen(21, "[A3] Strong Snowman", 1000, 2000);   // objeto velho no cliente de alguém
+        mobs.seen(22, "[A3] Strong Snowman", 5000, 5000);   // outro, longe
+        mobs.seen(23, "Mini-Tree:ToysRemnants", 1050, 2050);
+        mobs.clock = Clock.fixed(t0.plusSeconds(10), ZoneOffset.UTC);
+        mobs.absent("[A3] Strong Snowman", 1100, 2100);       // membro parado ali não vê nada
+        mobs.absent("Mini-Tree:ToysRemnants", 1100, 2100);
+        String lines = mobs.lines();
+        assertFalse(lines.contains("E\t1000\t2000"), lines);
+        assertFalse(lines.contains("Mini-Tree"), lines);
+        assertTrue(lines.contains("E\t5000\t5000"), lines);   // o de longe fica
+        // O fantasma continua chegando parado no mesmo lugar: ignorado por 10 min.
+        mobs.clock = Clock.fixed(t0.plusSeconds(40), ZoneOffset.UTC);
+        mobs.seen(21, "[A3] Strong Snowman", 1000, 2000);
+        assertFalse(mobs.lines().contains("E\t1000\t2000"));
+        // Mexeu (vivo de verdade): volta na hora.
+        mobs.seen(21, "[A3] Strong Snowman", 1300, 2000);
+        assertTrue(mobs.lines().contains("E\t1300\t2000"));
+        // Recém-mandado (menos de 2 s): a linha H não apaga (pode ser o membro que acabou de ver).
+        mobs.absent("[A3] Strong Snowman", 1300, 2000);
+        assertTrue(mobs.lines().contains("E\t1300\t2000"));
+    }
+
+    @Test
     void questsCountAndGivePointsUpToTheCap() throws Exception {
         long before = jdbc.queryForObject("SELECT points FROM member WHERE nickname=?", Long.class, character);
         // Desligado: só conta.

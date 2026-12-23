@@ -154,6 +154,15 @@ public class ResourceSpawnService {
         List<String> rest = new ArrayList<>(lines.size());
         for (String line : lines) {
             String[] f = line.split("\t", -1);
+            if (f.length == 4 && f[0].equals("H")) {  // 1.96.2: membro perto não vê este mob do evento ali
+                try {
+                    if (com.guild.app.newyear.EventMobService.isEventMob(f[3].strip()))
+                        eventMobs.absent(f[3].strip(), Integer.parseInt(f[1]), Integer.parseInt(f[2]));
+                } catch (NumberFormatException ignored) {
+                    // linha estragada: ignora
+                }
+                continue;
+            }
             boolean sighting = f.length == 5 && f[0].equals("S"), death = f.length == 3 && f[0].equals("D");
             String name = sighting ? f[4].strip() : death ? f[2].strip() : null;
             if (name == null || !com.guild.app.newyear.EventMobService.isEventMob(name)) { rest.add(line); continue; }

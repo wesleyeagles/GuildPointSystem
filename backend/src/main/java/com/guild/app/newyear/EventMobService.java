@@ -38,8 +38,14 @@ public class EventMobService {
     private static final Pattern MOB = Pattern.compile("\\[([A-E])([1-3])\\] (Weak|Normal|Strong) (Snowman|Gift|Winter Beast|Ice Monster|Elf)");
 
     record Live(long serial, String name, int grade, int x, int z, Instant firstSeen, Instant lastSeen) {}
+    /** Posição que um membro perto viu vazia: o mesmo mob parado ali é fantasma (objeto velho no cliente de alguém). */
+    record Ghost(int x, int z, Instant until) {}
+    /** Linha H: só vale para o mob que estava a até esta distância do lugar vazio; o fantasma fica ignorado por GHOST. */
+    static final int ABSENT_RANGE = 200, GHOST_SLACK = 40;
+    static final Duration GHOST = Duration.ofMinutes(10), ABSENT_GRACE = Duration.ofSeconds(2);
 
     private final Map<String, Live> live = new ConcurrentHashMap<>();
+    private final Map<String, Ghost> ghosts = new ConcurrentHashMap<>();
     Clock clock = Clock.systemUTC();
 
     /** Grau do mob de evento pelo nome (1..3, {@link #TREE}, {@link #MINI_TREE}); 0 = não é do evento. */
@@ -63,6 +69,12 @@ public class EventMobService {
         Instant now = clock.instant();
         if (live.size() >= MAX_LIVE) sweep(now);
         if (live.size() >= MAX_LIVE) return;
+        Ghost ghost = ghosts.get(key(serial, name));
+        if (ghost != null) {
+            // Mesmo mob no mesmo lugar que alguém perto viu vazio: relato velho, ignora. Mexeu ou passou o prazo: vale de novo.
+            if (now.isBefore(ghost.until()) && Math.abs(x - ghost.x()) + Math.abs(z - ghost.z()) <= GHOST_SLACK) return;
+            ghosts.remove(key(serial, name));
+        }
         live.compute(key(serial, name), (k, old) -> new Live(serial, name, grade(name), x, z,
                 old == null ? now : old.firstSeen(), now));
     }
@@ -72,8 +84,26 @@ public class EventMobService {
         live.remove(key(serial, name));
     }
 
+    /**
+     * Linha H (DLL 1.96.2): um membro parado perto de (x, z) não vê nenhum mob com este nome ali. Apaga os vivos com o
+     * nome a até {@link #ABSENT_RANGE} (menos o que alguém acabou de mandar) e ignora o mesmo relato parado por
+     * {@link #GHOST}: o objeto que ficou no cliente de alguém depois de morrer ou sair de perto.
+     */
+    public void absent(String name, int x, int z) {
+        Instant now = clock.instant();
+        live.entrySet().removeIf(e -> {
+            Live l = e.getValue();
+            if (!l.name().equals(name) || !l.lastSeen().plus(ABSENT_GRACE).isBefore(now)) return false;
+            long dx = l.x() - x, dz = l.z() - z;
+            if (dx * dx + dz * dz > (long) ABSENT_RANGE * ABSENT_RANGE) return false;
+            ghosts.put(e.getKey(), new Ghost(l.x(), l.z(), now.plus(GHOST)));
+            return true;
+        });
+    }
+
     private void sweep(Instant now) {
         live.values().removeIf(l -> l.lastSeen().plus(TTL).isBefore(now));
+        ghosts.values().removeIf(g -> !now.isBefore(g.until()));
     }
 
     /**
@@ -106,5 +136,5 @@ public class EventMobService {
                 .toList();
     }
 
-    void clear() { live.clear(); }
+    void clear() { live.clear(); ghosts.clear(); }
 }
