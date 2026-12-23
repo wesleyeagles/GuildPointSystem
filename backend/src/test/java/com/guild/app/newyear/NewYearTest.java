@@ -115,7 +115,7 @@ class NewYearTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertTrue(text.contains("L\t0\tToys\tNv 1/5 · 115/22.500\n"), text);
         assertTrue(text.contains("Você: fora do top 30 do dia"), text);
-        assertTrue(text.contains("Reset da corrente diária"), text);
+        assertTrue(text.contains("Reset da quest diária") && text.contains("Árvore dos Coras") && text.contains("Para entrar:") && !text.contains("precisa T"), text);
 
         // English Player: em inglês.
         jdbc.update("UPDATE member SET english_player=true WHERE nickname=?", character);
@@ -125,7 +125,7 @@ class NewYearTest {
         text = mvc.perform(get("/api/new-year/game").param("character", character))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertTrue(text.contains("Lv 1/5"), text);
-        assertTrue(text.contains("Daily chain reset"), text);
+        assertTrue(text.contains("Daily quest reset"), text);
 
         mvc.perform(get("/api/new-year/game").param("character", "ninguem")).andExpect(status().isForbidden());
     }

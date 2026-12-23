@@ -32,9 +32,11 @@ public class NewYearService {
             RELAY_POST = Duration.ofSeconds(45), REFRESH = Duration.ofMinutes(12);
     static final int MAX_PAGE = 1024 * 1024;
     static final ZoneId BRT = ZoneId.of("America/Sao_Paulo");
-    /** Reset da corrente diária (09:00 Moscou) e entrega dos bônus dos tops (00:10 Moscou), em Brasília. */
+    /** Reset da quest diária (09:00 Moscou) e entrega dos bônus dos tops (00:10 Moscou), em Brasília. */
     static final LocalTime DAILY_RESET = LocalTime.of(3, 0), TOP_BONUS = LocalTime.of(18, 10);
     static final String[] TYPES = {"Toys", "Garland", "Star"}, RACES = {"Bellato", "Cora", "Accretia"};
+    /** "Árvore dos Coras": o povo de cada raça, no plural. */
+    static final String[] PEOPLE = {"Bellatos", "Coras", "Accretianos"};
 
     public record Page(NewYearPages.Kind kind, int race) {
         int code() { return kind.ordinal() * 3 + race; }
@@ -225,7 +227,7 @@ public class NewYearService {
         Instant now = clock.instant();
         StringBuilder sb = new StringBuilder();
         Decorations d = decorations.get(race);
-        line(sb, 4, (en ? RACES[race] + " tree" : "Árvore " + (race == 1 ? "da " : "de ") + RACES[race]), d == null ? "" : ago(d.readAt(), now, en));
+        line(sb, 4, (en ? RACES[race] + " tree" : "Árvore dos " + PEOPLE[race]), d == null ? "" : ago(d.readAt(), now, en));
         if (d == null) line(sb, 3, en ? "Waiting for the event site" : "Aguardando o site do evento", "");
         else for (var item : d.items()) {
             String right = (en ? "Lv " : "Nv ") + item.level() + "/5";
@@ -253,13 +255,13 @@ public class NewYearService {
         if (!any) {
             Board day = boards.get(new Page(NewYearPages.Kind.DAY, race).code());
             if (day != null) {
-                StringBuilder need = new StringBuilder();
+                // Quanto o 30º do dia tem + 1, por tipo: o que precisa para entrar no bônus (uma linha por tipo, sem sigla).
+                line(sb, 3, en ? "You: outside the daily top 30. To get in:" : "Você: fora do top 30 do dia. Para entrar:", "");
                 for (int type = 0; type < day.columns().size(); type++) {
                     var col = day.columns().get(type);
-                    if (need.length() > 0) need.append(" · ");
-                    need.append(TYPES[type].charAt(0)).append(' ').append(col.size() < 30 ? 1 : col.get(29).points() + 1);
+                    int need = col.size() < 30 ? 1 : col.get(29).points() + 1;
+                    line(sb, 0, TYPES[type], need + (need == 1 ? " pt" : " pts"));
                 }
-                line(sb, 3, en ? "You: outside the daily top 30" : "Você: fora do top 30 do dia", (en ? "need " : "precisa ") + need);
             }
         }
         // Membros da guild nos tops (os 4 melhores).
@@ -272,11 +274,11 @@ public class NewYearService {
                 line(sb, 0, p.nickname(), boardName(NewYearPages.Kind.valueOf(p.board()), p.type(), en) + " " + p.rank() + "º");
             }
         }
-        // Minhas quests de hoje e o reset da corrente diária.
+        // Minhas quests de hoje e o reset da quest diária.
         var mine = quests.today(member);
         line(sb, 4, en ? "Event quests today" : "Quests do evento hoje", Integer.toString(mine.count()));
         if (mine.points() > 0) line(sb, 2, en ? "Site points from quests" : "Pontos do site pelas quests", "+" + mine.points());
-        line(sb, 0, en ? "Daily chain reset (03:00 BRT)" : "Reset da corrente diária", until(DAILY_RESET, now, en));
+        line(sb, 0, en ? "Daily quest reset (03:00 BRT)" : "Reset da quest diária", until(DAILY_RESET, now, en));
         return Optional.of(sb.toString());
     }
 

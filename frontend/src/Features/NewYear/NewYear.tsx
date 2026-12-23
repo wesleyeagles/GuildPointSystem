@@ -3,9 +3,11 @@ import { useNewYear, useUpdateNewYearConfig, type BoardView, type NewYearOvervie
 import { Button } from '@/Shared/ui/components/Button/Button'
 import { Panel } from '@/Shared/ui/components/Panel/Panel'
 import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
+import { useLanguage } from '@/Shared/i18n/i18n'
 import {
-  CW_TREE_MINUTES, DAILY_RESET_MINUTES, GARLAND_PASSIVE, HAT_EFFECTS, HAT_STEPS, JEWELRY_EFFECTS, JEWELRY_STEPS, RACES,
-  RECIPES, TOP_BONUSES, TOP_BONUS_MINUTES, TREE_MINUTES, TYPES, countdown, hhmm, nextOf, treeType, upgradeCost,
+  CW_TREE_MINUTES, DAILY_RESET_MINUTES, GARLAND_PASSIVE, GARLAND_PASSIVE_EN, HAT_EFFECTS, HAT_EFFECTS_EN, HAT_STEPS, JEWELRY_EFFECTS,
+  JEWELRY_EFFECTS_EN, JEWELRY_STEPS, RACES, RECIPES, TOP_BONUSES, TOP_BONUSES_EN, TOP_BONUS_MINUTES, TREE_MINUTES, TYPES, countdown, hhmm,
+  nextOf, treeType, upgradeCost,
 } from './newYearData'
 import './NewYear.styles.scss'
 
@@ -13,6 +15,9 @@ const TREE_NAMES = ['Toys', 'Garlands', 'Stars']
 const fmt = (n: number) => n.toLocaleString('pt-BR')
 const localTime = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 const ago = (iso: string | null) => (iso ? `${Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000))} min` : '—')
+/** Tabelas e frases com números no meio: o texto inteiro em inglês fora do PT (o tradutor do site troca nó por nó). */
+const useEnglish = () => useLanguage() !== 'pt'
+const scopeName = (day: boolean, en: boolean) => (day ? (en ? 'daily' : 'dia') : (en ? 'overall' : 'geral'))
 
 function useNow(stepMs = 1000) {
   const [now, setNow] = useState(() => Date.now())
@@ -54,7 +59,7 @@ function Schedule() {
   const rows = [
     { label: 'Árvore de Ano Novo (White Hole, Ether)', detail: `com ${TREE_NAMES[treeType(tree.minute)]}`, next: tree },
     { label: 'Árvore da CW (chip da raça que perdeu)', detail: '10 min antes da CW', next: nextOf(CW_TREE_MINUTES, now) },
-    { label: 'Reset da corrente diária', detail: 'Event Curator em HQ', next: nextOf(DAILY_RESET_MINUTES, now) },
+    { label: 'Reset da quest diária', detail: 'Event Curator em HQ', next: nextOf(DAILY_RESET_MINUTES, now) },
     { label: 'Bônus dos tops', detail: 'vale 24 h', next: nextOf(TOP_BONUS_MINUTES, now) },
   ]
   const following = [1, 2, 3].map((i) => nextOf(TREE_MINUTES, tree.at + (i - 1) * 3_600_000))
@@ -74,14 +79,14 @@ function Schedule() {
         </tbody>
       </table>
       <p className="new-year__muted new-year__note">
-        Próximas árvores: {following.map((t) => `${hhmm(t.minute)} ${TREE_NAMES[treeType(t.minute)]}`).join(' · ')}.
-        Quando a árvore morre, nascem Mini-Trees no White Hole a cada 30 s por 5 min: elas são necessárias para a corrente diária.
+        {`Próximas árvores: ${following.map((t) => `${hhmm(t.minute)} ${TREE_NAMES[treeType(t.minute)]}`).join(' · ')}. Quando a árvore morre, nascem Mini-Trees no White Hole a cada 30 s por 5 min: elas são necessárias para a quest diária.`}
       </p>
     </Panel>
   )
 }
 
 function Decorations({ data }: { data: NewYearOverview }) {
+  const en = useEnglish()
   return (
     <Panel title="Enfeites das raças">
       <div className="new-year__races">
@@ -94,32 +99,32 @@ function Decorations({ data }: { data: NewYearOverview }) {
                 <div key={d.type} className="new-year__decoration">
                   <div className="new-year__decoration-head">
                     <span>{TYPES[d.type]}</span>
-                    <strong>Nv {d.level}/5</strong>
+                    <strong>{`${en ? 'Lv' : 'Nv'} ${d.level}/5`}</strong>
                   </div>
                   <div className="new-year__bar"><span style={{ width: `${pct}%` }} /></div>
                   {d.points != null && d.needed != null && d.level < 5 && (
-                    <span className="new-year__muted new-year__small">{fmt(d.points)} / {fmt(d.needed)}</span>
+                    <span className="new-year__muted new-year__small">{`${fmt(d.points)} / ${fmt(d.needed)}`}</span>
                   )}
                 </div>
               )
             })}
-            <span className="new-year__muted new-year__small">Lido há {ago(race.readAt)}</span>
+            <span className="new-year__muted new-year__small">{en ? `Read ${ago(race.readAt)} ago` : `Lido há ${ago(race.readAt)}`}</span>
           </div>
         ))}
       </div>
       <p className="new-year__muted new-year__note">
-        Toys aumenta as recompensas das quests; Garland, os buffs da raça; Star, o nível máximo do chapéu e da joia.
-        Lido de cerberus-games.com/tree pelas DLLs dos membros a cada ~12 min.
+        {'Toys aumenta as recompensas das quests; Garland, os buffs da raça; Star, o nível máximo do chapéu e da joia. Lido de cerberus-games.com/tree pelas DLLs dos membros a cada ~12 min.'}
       </p>
     </Panel>
   )
 }
 
 function Tops({ data }: { data: NewYearOverview }) {
+  const en = useEnglish()
   const [scope, setScope] = useState<'day' | 'top'>('day')
   const board: BoardView = scope === 'day' ? data.day : data.top
   return (
-    <Panel title={`Tops da ${RACES[data.race]}`} actions={
+    <Panel title={en ? `${RACES[data.race]} tops` : `Tops dos ${RACES[data.race]}s`} actions={
       <div className="new-year__tabs">
         <button type="button" className={scope === 'day' ? 'is-active' : ''} onClick={() => setScope('day')}>Dia anterior</button>
         <button type="button" className={scope === 'top' ? 'is-active' : ''} onClick={() => setScope('top')}>Geral</button>
@@ -127,13 +132,13 @@ function Tops({ data }: { data: NewYearOverview }) {
     }>
       {data.mine.length > 0 && (
         <p className="new-year__ok">
-          Você: {data.mine.map((p) => `${TYPES[p.type]} ${p.board === 'DAY' ? 'dia' : 'geral'} ${p.rank}º`).join(' · ')}
+          {`${en ? 'You' : 'Você'}: ${data.mine.map((p) => `${TYPES[p.type]} ${scopeName(p.board === 'DAY', en)} ${p.rank}º`).join(' · ')}`}
         </p>
       )}
       {data.guild.length > 0 && (
         <p className="new-year__note">
           <strong>Guild nos tops:</strong>{' '}
-          <span data-no-i18n>{data.guild.map((p) => `${p.nickname} (${TYPES[p.type]} ${p.board === 'DAY' ? 'dia' : 'geral'} ${p.rank}º)`).join(', ')}</span>
+          <span data-no-i18n>{data.guild.map((p) => `${p.nickname} (${TYPES[p.type]} ${scopeName(p.board === 'DAY', en)} ${p.rank}º)`).join(', ')}</span>
         </p>
       )}
       {board.columns.length === 0 ? <p className="new-year__muted">Ainda não lido.</p> : (
@@ -155,13 +160,16 @@ function Tops({ data }: { data: NewYearOverview }) {
         </div>
       )}
       <p className="new-year__muted new-year__note">
-        Até o 30º de cada coluna ganha bônus por 24 h (entregue às 18:10). Em verde, membros da guild. Lido há {ago(board.readAt)}.
+        {en ? `Up to 30th place in each column gets a 24 h bonus (handed out at 18:10 BRT). Guild members in green. Read ${ago(board.readAt)} ago.`
+          : `Até o 30º de cada coluna ganha bônus por 24 h (entregue às 18:10). Em verde, membros da guild. Lido há ${ago(board.readAt)}.`}
       </p>
     </Panel>
   )
 }
 
 function Quests({ stats }: { stats: QuestStats }) {
+  const en = useEnglish()
+  const { questPoints, dailyCap } = stats.config
   return (
     <Panel title="Quests do evento">
       <p>
@@ -169,10 +177,11 @@ function Quests({ stats }: { stats: QuestStats }) {
         {stats.mine.points > 0 && <> e ganhou <strong>{stats.mine.points}</strong> pontos</>}.
       </p>
       <p className="new-year__muted new-year__note">
-        A DLL conta cada Random Reward Box que entra nas suas bolsas (não conta a do Replicator).
-        {stats.config.questPoints > 0
-          ? ` Cada quest vale ${stats.config.questPoints} pontos do site${stats.config.dailyCap > 0 ? `, até ${stats.config.dailyCap} por dia` : ''}.`
-          : ' Por enquanto as quests não dão pontos do site.'}
+        {en
+          ? `The DLL counts every Random Reward Box that goes into your bags (not the ones from the Replicator). ${questPoints > 0
+            ? `Each quest is worth ${questPoints} site points${dailyCap > 0 ? `, up to ${dailyCap} a day` : ''}.` : 'For now quests give no site points.'}`
+          : `A DLL conta cada Random Reward Box que entra nas suas bolsas (não conta a do Replicator). ${questPoints > 0
+            ? `Cada quest vale ${questPoints} pontos do site${dailyCap > 0 ? `, até ${dailyCap} por dia` : ''}.` : 'Por enquanto as quests não dão pontos do site.'}`}
       </p>
       <div className="new-year__columns">
         <Ranking title="Hoje" rows={stats.today} />
@@ -223,22 +232,23 @@ function QuestConfigForm({ stats }: { stats: QuestStats }) {
   )
 }
 
-const GRADE_LABEL = (g: number) => (g === 4 ? 'Árvore' : g === 5 ? 'Mini-Tree' : `GR${g}`)
+const GRADE_LABEL = (g: number, en: boolean) => (g === 4 ? (en ? 'Tree' : 'Árvore') : g === 5 ? 'Mini-Tree' : `GR${g}`)
 
 function LiveMobs({ data }: { data: NewYearOverview }) {
+  const en = useEnglish()
   const shown = data.liveMobs.filter((m) => m.grade >= 2)
   const gr1 = data.liveMobs.length - shown.length
   return (
     <Panel title="Mobs do evento vistos agora (Ether)">
       {shown.length === 0 ? <p className="new-year__muted">Nenhum GR2, GR3 ou árvore visto no último minuto.</p> : (
         <table className="new-year__table">
-          <thead><tr><th>Grau</th><th>Mob</th><th>Posição</th><th>Visto há</th></tr></thead>
+          <thead><tr><th>{en ? 'Grade' : 'Grau'}</th><th>Mob</th><th>{en ? 'Position' : 'Posição'}</th><th>{en ? 'Seen' : 'Visto há'}</th></tr></thead>
           <tbody>
             {shown.map((m) => (
               <tr key={`${m.name}-${m.x}-${m.z}`} className={m.grade === 3 || m.grade === 5 ? 'new-year__soon' : undefined}>
-                <td>{GRADE_LABEL(m.grade)}</td>
+                <td>{GRADE_LABEL(m.grade, en)}</td>
                 <td data-no-i18n>{m.name}</td>
-                <td className="new-year__mono">{m.x}, {m.z}</td>
+                <td className="new-year__mono">{`${m.x}, ${m.z}`}</td>
                 <td className="new-year__mono">{countdown(m.ageSeconds * 1000)}</td>
               </tr>
             ))}
@@ -246,28 +256,31 @@ function LiveMobs({ data }: { data: NewYearOverview }) {
         </table>
       )}
       <p className="new-year__muted new-year__note">
-        {gr1 > 0 && `${gr1} GR1 por perto dos membros. `}
-        Só o GR3 solta a Big New Year Gift Box (e não dá loot durante a CW). No jogo, os GR2, GR3 e as árvores aparecem no mapa (M) para todos.
+        {en
+          ? `${gr1 > 0 ? `${gr1} GR1 near members. ` : ''}Only GR3 drops the Big New Year Gift Box (and there is no loot during CW). In game, GR2, GR3 and the trees show on the map (M) for everyone.`
+          : `${gr1 > 0 ? `${gr1} GR1 por perto dos membros. ` : ''}Só o GR3 solta a Big New Year Gift Box (e não dá loot durante a CW). No jogo, os GR2, GR3 e as árvores aparecem no mapa (M) para todos.`}
       </p>
     </Panel>
   )
 }
 
 function Calculator({ data }: { data: NewYearOverview }) {
+  const en = useEnglish()
   const [item, setItem] = useState<'hat' | 'jewelry'>('hat')
   const [from, setFrom] = useState(0)
   const [to, setTo] = useState(5)
   const steps = item === 'hat' ? HAT_STEPS : JEWELRY_STEPS
   const cost = upgradeCost(steps, Math.min(from, to), Math.max(from, to))
   const star = data.races.find((r) => r.race === data.race)?.decorations.find((d) => d.type === 2)?.level ?? 0
-  const effects = item === 'hat' ? HAT_EFFECTS : JEWELRY_EFFECTS
+  const effects = item === 'hat' ? (en ? HAT_EFFECTS_EN : HAT_EFFECTS) : (en ? JEWELRY_EFFECTS_EN : JEWELRY_EFFECTS)
+  const top = Math.max(from, to)
   return (
     <Panel title="Calculadora: chapéu e joia">
       <div className="new-year__config">
         <label>Item
           <select value={item} onChange={(e) => setItem(e.target.value as 'hat' | 'jewelry')}>
-            <option value="hat">New Year Hat (nível 50+)</option>
-            <option value="jewelry">New Year Jewelry / MAU Generator (nível 35+)</option>
+            <option value="hat">{en ? 'New Year Hat (level 50+)' : 'New Year Hat (nível 50+)'}</option>
+            <option value="jewelry">{en ? 'New Year Jewelry / MAU Generator (level 35+)' : 'New Year Jewelry / MAU Generator (nível 35+)'}</option>
           </select>
         </label>
         <label>De <select value={from} onChange={(e) => setFrom(Number(e.target.value))}>{[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
@@ -278,50 +291,56 @@ function Calculator({ data }: { data: NewYearOverview }) {
         {cost.ct > 0 && <li><strong>{cost.ct}</strong> CT</li>}
         {cost.diamond > 0 && <li><strong>{cost.diamond}</strong> Diamond Talic</li>}
         <li><strong>{fmt(cost.kk)}kk</strong></li>
-        <li>Star Decoration nível <strong>{cost.star}</strong>+ (floco amarelo em HQ)</li>
+        <li>{en ? `Star Decoration level ${cost.star}+ (yellow snowflake in HQ)` : `Star Decoration nível ${cost.star}+ (floco amarelo em HQ)`}</li>
       </ul>
       <p className={star >= cost.star ? 'new-year__ok' : 'new-year__warn'}>
-        Star da {RACES[data.race]} agora: nível {star || '?'}{star >= cost.star ? ' (dá para fazer)' : ' (ainda não dá)'}.
+        {en ? `${RACES[data.race]} Star now: level ${star || '?'}${star >= cost.star ? ' (you can do it)' : ' (not yet)'}.`
+          : `Star dos ${RACES[data.race]}s agora: nível ${star || '?'}${star >= cost.star ? ' (dá para fazer)' : ' (ainda não dá)'}.`}
       </p>
-      <p className="new-year__muted new-year__note">Nível {Math.max(from, to)}: {effects[Math.max(from, to)]}.
-        {item === 'jewelry' && ' Com Star 3+, a joia combina com a joia Citadel (HDH) e mantém o set.'}
-        {item === 'hat' && ' Combina com o capacete e mantém o set; perde o bônus 1 mês depois.'}
+      <p className="new-year__muted new-year__note">
+        {en
+          ? `Level ${top}: ${effects[top]}. ${item === 'jewelry' ? 'With Star 3+, the jewelry combines with the Citadel jewelry (HDH) and keeps the set.' : 'Combines with the helmet and keeps the set; loses the bonus 1 month later.'}`
+          : `Nível ${top}: ${effects[top]}. ${item === 'jewelry' ? 'Com Star 3+, a joia combina com a joia Citadel (HDH) e mantém o set.' : 'Combina com o capacete e mantém o set; perde o bônus 1 mês depois.'}`}
       </p>
     </Panel>
   )
 }
 
 function Bonuses() {
+  const en = useEnglish()
+  const bonuses = en ? TOP_BONUSES_EN : TOP_BONUSES
   return (
     <Panel title="Bônus">
       <h3>Tops (por raça, 24 h)</h3>
       <table className="new-year__table">
         <thead><tr><th>Top</th><th>1º–3º</th><th>4º–10º</th><th>11º–30º</th></tr></thead>
         <tbody>
-          {TOP_BONUSES.flatMap((scopes, type) => scopes.map((ranks, scope) => (
+          {bonuses.flatMap((scopes, type) => scopes.map((ranks, scope) => (
             <tr key={`${type}-${scope}`}>
-              <td>{TYPES[type]} {scope === 0 ? 'dia' : 'geral'}</td>
+              <td>{`${TYPES[type]} ${scopeName(scope === 0, en)}`}</td>
               {ranks.map((r, i) => <td key={i}>{r}</td>)}
             </tr>
           )))}
         </tbody>
       </table>
       <h3>Garland (buff passivo da raça)</h3>
-      <ul className="new-year__list">{GARLAND_PASSIVE.slice(2).map((t, i) => <li key={i}>Nível {i + 2}: {t}</li>)}</ul>
+      <ul className="new-year__list">{(en ? GARLAND_PASSIVE_EN : GARLAND_PASSIVE).slice(2).map((t, i) => <li key={i}>{`${en ? 'Level' : 'Nível'} ${i + 2}: ${t}`}</li>)}</ul>
       <p className="new-year__muted new-year__note">
-        Buff ativo de 60 min: mate o floco azul em HQ, pegue a Garland Decoration e troque no NPC do evento (até 10% dano PVE, 25% EXP no nível 5).
+        {en ? '60 min active buff: kill the blue snowflake in HQ, pick up the Garland Decoration and trade it at the event NPC (up to 10% PVE damage, 25% EXP at level 5).'
+          : 'Buff ativo de 60 min: mate o floco azul em HQ, pegue a Garland Decoration e troque no NPC do evento (até 10% dano PVE, 25% EXP no nível 5).'}
       </p>
     </Panel>
   )
 }
 
 function Recipes() {
+  const en = useEnglish()
   return (
     <Panel title="O que fazer com as caixas">
       <table className="new-year__table">
         <tbody>
           {RECIPES.map((r) => (
-            <tr key={r.item}><td data-no-i18n><strong>{r.item}</strong></td><td>{r.recipe}</td></tr>
+            <tr key={r.item}><td data-no-i18n><strong>{r.item}</strong></td><td data-no-i18n>{en ? r.recipeEn : r.recipe}</td></tr>
           ))}
         </tbody>
       </table>
