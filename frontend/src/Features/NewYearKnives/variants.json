@@ -1,0 +1,1498 @@
+{
+ "10": [
+  {
+   "code": "iwcri10",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre10",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq10",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw10",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr10",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt10",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "11": [
+  {
+   "code": "iwcri11",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre11",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq11",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw11",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr11",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt11",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "12": [
+  {
+   "code": "iwcri12",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre12",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq12",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw12",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr12",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt12",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "13": [
+  {
+   "code": "iwcri13",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre13",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq13",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw13",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr13",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt13",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "21": [
+  {
+   "code": "iwcri21",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre21",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq21",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw21",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr21",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt21",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "23": [
+  {
+   "code": "iwcri23",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre23",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq23",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw23",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr23",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt23",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "24": [
+  {
+   "code": "iwcri24",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre24",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq24",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw24",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr24",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt24",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "26": [
+  {
+   "code": "iwcri26",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre26",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq26",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw26",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr26",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt26",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "27": [
+  {
+   "code": "iwcri27",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre27",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq27",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw27",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr27",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt27",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "28": [
+  {
+   "code": "iwcri28",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre28",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq28",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw28",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr28",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt28",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "29": [
+  {
+   "code": "iwcri29",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre29",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq29",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw29",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr29",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt29",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "01": [
+  {
+   "code": "iwcri01",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre01",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq01",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw01",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr01",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt01",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "03": [
+  {
+   "code": "iwcri03",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre03",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq03",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw03",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr03",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt03",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "04": [
+  {
+   "code": "iwcri04",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre04",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq04",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw04",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr04",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt04",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "06": [
+  {
+   "code": "iwcri06",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre06",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq06",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw06",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr06",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt06",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "07": [
+  {
+   "code": "iwcri07",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre07",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq07",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw07",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr07",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt07",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ],
+ "08": [
+  {
+   "code": "iwcri08",
+   "name": "New Year Knife",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.00 Increase"
+   ],
+   "skin": false
+  },
+  {
+   "code": "iwcre08",
+   "name": "New Year Knife (Skin Gold Knife)",
+   "level": 1,
+   "attack": [
+    13,
+    15
+   ],
+   "effects": [
+    "moving speed 1.20 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrq08",
+   "name": "New Year Knife (Skin 48 Elan Relict)",
+   "level": 48,
+   "attack": [
+    1762,
+    2301
+   ],
+   "effects": [
+    "moving speed 1.10 Increase",
+    "Defense ability by 20% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrw08",
+   "name": "New Year Knife (Skin 49 Elan Relict)",
+   "level": 49,
+   "attack": [
+    1871,
+    2443
+   ],
+   "effects": [
+    "moving speed 1.30 Increase",
+    "Defense ability by 25% Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrr08",
+   "name": "New Year Knife (Skin 50 PVP Knife)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  },
+  {
+   "code": "iwcrt08",
+   "name": "New Year Knife (Skin 50 PVP Mace)",
+   "level": 50,
+   "attack": [
+    1903,
+    2492
+   ],
+   "effects": [
+    "Debuff assisting time is 15% Decrease",
+    "moving speed 1.30 Increase",
+    "Max. HP 5% Increase"
+   ],
+   "skin": true
+  }
+ ]
+}

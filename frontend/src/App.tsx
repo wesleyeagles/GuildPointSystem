@@ -36,6 +36,7 @@ import { CwAttendancePage } from '@/Features/CwAttendance/CwAttendance'
 import { NewYearPage } from '@/Features/NewYear/NewYear'
 import { LocationHistoryPage } from '@/Features/LocationHistory/LocationHistory'
 import { WanderingQuestPage } from '@/Features/WanderingQuest/WanderingQuest'
+import { NewYearKnivesPage } from '@/Features/NewYearKnives/NewYearKnives'
 import { MemeVideoPlayerPage } from '@/Features/MemeVideo/MemeVideoPlayer'
 import { PresenceReporter } from '@/Features/Presence/PresenceReporter'
 import './App.styles.scss'
@@ -89,6 +90,7 @@ function App() {
               <Route element={<AdminRoute />}>
                 <Route path="onde-estava" element={<LocationHistoryPage />} />
                 <Route path="quest-wandering" element={<WanderingQuestPage />} />
+                <Route path="facas-ano-novo" element={<NewYearKnivesPage />} />
               </Route>
               {/* Administração: um item no menu, uma aba por página (cada aba mantém o próprio endereço). */}
               <Route element={<ModeratorRoute />}>

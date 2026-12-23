@@ -1,0 +1,167 @@
+.new-year-knives {
+  display: flex;
+  flex-direction: column;
+  gap: theme.$spacing-lg;
+
+  &__muted { margin: 0 0 theme.$spacing-md; color: theme.$color-text-muted; font-size: 0.9rem; }
+  &__code { margin-top: theme.$spacing-sm; font-size: 0.8rem; }
+
+  &__layout {
+    display: grid;
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: theme.$spacing-lg;
+    align-items: start;
+
+    @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  &__side { display: flex; flex-direction: column; gap: theme.$spacing-md; }
+}
+
+// Ícones no estilo da bolsa do jogo
+.nyk-slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 56px);
+  gap: 4px;
+
+  &__item { position: relative; }
+
+  &__hover {
+    position: absolute;
+    left: calc(100% + 6px);
+    top: 0;
+    z-index: 30;
+    pointer-events: none;
+  }
+}
+
+.nyk-slot {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  padding: 3px;
+  border: 1px solid #3a4658;
+  background: #0d131c;
+  cursor: pointer;
+
+  img { display: block; width: 48px; height: 48px; image-rendering: auto; }
+
+  &__num {
+    position: absolute;
+    right: 3px;
+    bottom: 1px;
+    font-size: 0.65rem;
+    color: #cfd8e3;
+    text-shadow: 0 0 2px #000, 0 0 2px #000;
+  }
+
+  &:hover { border-color: #8db3e2; }
+  &.is-active { border-color: #e8b04a; box-shadow: 0 0 0 1px #e8b04a inset; }
+}
+
+.nyk-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  button {
+    padding: 3px 8px;
+    border: 1px solid theme.$color-border-strong;
+    background: theme.$color-bg-card;
+    color: theme.$color-text-muted;
+    font-size: 0.78rem;
+    cursor: pointer;
+
+    &.is-active { color: theme.$color-text; border-color: theme.$color-gold; }
+  }
+}
+
+// Tooltip com o visual do jogo (conferido com prints do cliente: painel azul-escuro, rótulos azuis à direita)
+.game-tooltip {
+  width: 362px;
+  padding: 6px 10px 10px;
+  border: 1px solid #56657c;
+  background: rgba(20, 30, 44, 0.94);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  color: #e4e4e4;
+  font-family: Tahoma, Verdana, 'Segoe UI', sans-serif;
+  font-size: 12.5px;
+  line-height: 24px;
+
+  &__title { text-align: center; color: #e4e4e4; }
+
+  &__body { position: relative; }
+
+  &__icon {
+    position: absolute;
+    top: 4px;
+    right: 0;
+    width: 64px;
+    height: 64px;
+    border: 1px solid #8a8f96;
+    background: #0b0f15;
+  }
+
+  &__rows { margin: 0; }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 136px minmax(0, 1fr);
+    column-gap: 10px;
+
+    dt { text-align: right; color: #8fb2df; }
+    dd { margin: 0; color: #e4e4e4; }
+    dd.is-green { color: #3fe33f; }
+  }
+
+  &__desc-title { margin-top: 2px; color: #6fa0df; }
+  &__desc { margin: 0; color: #e4e4e4; }
+}
+
+.knife-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: theme.$spacing-sm;
+
+  &__stage {
+    position: relative;
+    height: min(72vh, 720px);
+    min-height: 420px;
+    border: 1px solid theme.$color-border-strong;
+    background: radial-gradient(ellipse at 50% 40%, #2a3446 0%, #141b26 70%);
+
+    canvas { display: block; width: 100%; height: 100%; }
+  }
+
+  &__status {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: theme.$color-text-muted;
+  }
+
+  &__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: theme.$spacing-sm; }
+
+  &__group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    button {
+      padding: 4px 10px;
+      border: 1px solid theme.$color-border-strong;
+      background: theme.$color-bg-card;
+      color: theme.$color-text-muted;
+      cursor: pointer;
+
+      &.is-active { color: theme.$color-text; border-color: theme.$color-gold; }
+      &:disabled { opacity: 0.5; cursor: default; }
+    }
+  }
+
+  &__check { display: flex; align-items: center; gap: 6px; color: theme.$color-text-muted; font-size: 0.9rem; }
+}
