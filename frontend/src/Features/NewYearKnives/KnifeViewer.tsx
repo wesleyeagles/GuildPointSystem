@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KnifeData, SceneController, SceneMode } from './knifeScene'
 
+// Set 53 (KnightWalker [50(53)]): malhas 203 / 211 / 219 do cliente, uma por classe, com os brilhos dos .EFF.
 const OUTFITS = [
-  { id: 'armor248', label: 'Armadura 1' },
-  { id: 'armor203', label: 'Armadura 2' },
+  { id: 'armor203', label: 'Set 53 Melee' },
+  { id: 'armor211', label: 'Set 53 Ranged' },
+  { id: 'armor219', label: 'Set 53 Force' },
+  { id: 'armor248', label: 'Armadura 248' },
   { id: 'default', label: 'Sem armadura' },
 ]
 
@@ -18,7 +21,7 @@ export function KnifeViewer({ knifeId }: { knifeId: string }) {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [clips, setClips] = useState<string[]>([])
   const [mode, setMode] = useState<SceneMode>('knife')
-  const [outfit, setOutfit] = useState('armor248')
+  const [outfit, setOutfit] = useState('armor203')
   const [clip, setClip] = useState('Parado')
   const [effects, setEffects] = useState(true)
 

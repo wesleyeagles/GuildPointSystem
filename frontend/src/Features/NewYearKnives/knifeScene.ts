@@ -15,7 +15,8 @@ export type Particle = {
   powerMin: number[]; powerMax: number[]; alphaType: number; zFront: number; noBillboard: boolean; keys: Key[]
 }
 export type KnifeAsset = { id: string; glb: string; pieces: string[]; bounds: number[][]; glows: Glow[]; particles: Particle[] }
-export type KnifeData = { finger: number[]; knives: KnifeAsset[] }
+/** armorGlows: brilhos dos .EFF das armaduras da Cora, por roupa ("armor203") e peça ("U0"; "U*" = toda a parte de cima). */
+export type KnifeData = { finger: number[]; knives: KnifeAsset[]; armorGlows?: Record<string, Glow[]> }
 
 export type SceneMode = 'cora' | 'knife'
 export type SceneState = { knife: KnifeAsset; mode: SceneMode; outfit: string; clip: string; effects: boolean }
@@ -148,6 +149,60 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
       gl_FragColor = vec4(t.rgb * color * alpha * a, 0.0);
     }`
 
+  // A mesma camada de brilho para as peças da Cora, que são malhas com esqueleto: o vértice passa pelo skinning.
+  const skinnedEnvVert = /* glsl */ `
+    #include <common>
+    #include <skinning_pars_vertex>
+    varying vec2 vUv; varying vec3 vN;
+    void main() {
+      vUv = uv;
+      #include <beginnormal_vertex>
+      #include <skinbase_vertex>
+      #include <skinnormal_vertex>
+      #include <begin_vertex>
+      #include <skinning_vertex>
+      vN = normalize(normalMatrix * objectNormal);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
+    }`
+  const glowMaterial = (m: THREEType.Mesh, l: { url: string; mode: number }, speed: number, skinned: boolean) => {
+    const base = m.material as THREEType.MeshStandardMaterial
+    return new THREE.ShaderMaterial({
+      uniforms: { map: { value: tex(l.url) }, diffuse: { value: base.map }, useMask: { value: !!base.map && base.userData.hasAlpha !== false }, time: { value: 0 }, mode: { value: l.mode }, speed: { value: speed || 0.1 } },
+      vertexShader: skinned ? skinnedEnvVert : envVert, fragmentShader: glowFrag,
+      transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, depthFunc: THREE.LessEqualDepth,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide,
+    })
+  }
+  const glowLayers = (g: Glow) => {
+    const layers: { url: string; mode: number }[] = []
+    if (g.tex1 && g.mode1) layers.push({ url: g.tex1, mode: g.mode1 === 2 ? 2 : 1 })
+    if (g.tex2 && g.mode2) layers.push({ url: g.tex2, mode: g.mode2 === 2 ? 2 : 1 })
+    return layers
+  }
+
+  // Brilhos das armaduras: registro da peça (U0) vale para ela; "U*" vale para as peças daquela parte sem registro próprio.
+  // Nessas peças o alfa da textura é máscara do brilho (como nas armas), então o passe base fica opaco.
+  const armorOverlays: THREEType.ShaderMaterial[] = []
+  coraRoot.traverse((o) => {
+    const m = o as THREEType.SkinnedMesh
+    if (!m.isSkinnedMesh || !m.name.includes('|')) return
+    const [tag, piece] = m.name.split('|')
+    const glows = data.armorGlows?.[tag] ?? []
+    const own = glows.filter((g) => g.key === piece)
+    const list = own.length ? own : glows.filter((g) => g.key === `${piece[0]}*`)
+    if (!list.length) return
+    const base = m.material as THREEType.MeshStandardMaterial
+    base.alphaTest = 0; base.transparent = false; base.needsUpdate = true
+    for (const g of list) for (const l of glowLayers(g)) {
+      const mat = glowMaterial(m, l, g.f[1], true)
+      armorOverlays.push(mat)
+      const ov = new THREE.SkinnedMesh(m.geometry, mat)
+      ov.bind(m.skeleton, m.bindMatrix)
+      ov.frustumCulled = false
+      m.add(ov)
+    }
+  })
+
   const clearKnife = () => {
     knifeObj?.removeFromParent()
     knifeObj = null
@@ -174,16 +229,8 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
     // brilhos: registro com nome de peça vale para ela; registro sem nome ("") vale para as peças da faca
     for (const g of k.glows) {
       const targets = g.key === '' ? pieces : pieces.filter((m) => m.name === g.key.replace(/ /g, '_') || m.name === g.key)
-      const layers: { url: string; mode: number }[] = []
-      if (g.tex1 && g.mode1) layers.push({ url: g.tex1, mode: g.mode1 === 2 ? 2 : 1 })
-      if (g.tex2 && g.mode2) layers.push({ url: g.tex2, mode: g.mode2 === 2 ? 2 : 1 })
-      for (const m of targets) for (const l of layers) {
-        const mat = new THREE.ShaderMaterial({
-          uniforms: { map: { value: tex(l.url) }, diffuse: { value: (m.material as THREEType.MeshStandardMaterial).map }, useMask: { value: !!(m.material as THREEType.MeshStandardMaterial).map && (m.material as THREEType.MeshStandardMaterial).userData.hasAlpha !== false }, time: { value: 0 }, mode: { value: l.mode }, speed: { value: g.f[1] || 0.1 } },
-          vertexShader: envVert, fragmentShader: glowFrag,
-          transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, depthFunc: THREE.LessEqualDepth,
-          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide,
-        })
+      for (const m of targets) for (const l of glowLayers(g)) {
+        const mat = glowMaterial(m, l, g.f[1], false)
         overlays.push(mat)
         const o = new THREE.Mesh(m.geometry, mat)
         o.frustumCulled = false
@@ -224,6 +271,7 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
   let effectsOn = true
   const tick = (time: number) => {
     for (const m of overlays) m.uniforms.time.value = time
+    for (const m of armorOverlays) m.uniforms.time.value = time
     if (!knifeObj) return
     knifeObj.updateWorldMatrix(true, false)
     const sc = new THREE.Vector3().setFromMatrixScale(knifeObj.matrixWorld)
@@ -349,6 +397,7 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
       if (s.knife.id !== knifeId) await loadKnife(s.knife)
       effectsOn = s.effects
       for (const m of overlays) m.visible = s.effects
+      for (const m of armorOverlays) m.visible = s.effects
       const holder = s.mode === 'cora' ? finger : fingerBind
       if (knifeObj && knifeObj.parent !== holder) holder.add(knifeObj)
       coraRoot.visible = s.mode === 'cora'
