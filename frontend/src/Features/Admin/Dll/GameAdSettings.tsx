@@ -38,8 +38,24 @@ function GameAdPanel({ view }: { view: GameAdView }) {
   const [name, setName] = useState('')
   const [allMembers, setAllMembers] = useState(true)
   const [audience, setAudience] = useState<Chosen[]>([])
-  const canPlay = allMembers || audience.length > 0
-  const who = allMembers ? 'todos no jogo' : audience.length === 1 ? audience[0].nickname : `${audience.length} membros`
+  const [allies, setAllies] = useState<string[]>([])
+  const [allyDraft, setAllyDraft] = useState('')
+  const canPlay = allMembers || audience.length > 0 || allies.length > 0
+  const members = allMembers ? 'todos no jogo' : audience.length === 1 ? audience[0].nickname : `${audience.length} membros`
+  const who = allies.length === 0 ? members
+    : !allMembers && audience.length === 0 ? `${allies.length} aliado(s)`
+    : `${members} + ${allies.length} aliado(s)`
+  const addAllies = () => {
+    const names = allyDraft.split(/[,;\s]+/).map((n) => n.trim()).filter(Boolean)
+    if (names.length === 0) return
+    setAllies((current) => {
+      const seen = new Set(current.map((n) => n.toLowerCase()))
+      const next = [...current]
+      for (const n of names) if (!seen.has(n.toLowerCase()) && n.length <= 40) { seen.add(n.toLowerCase()); next.push(n) }
+      return next.slice(0, 200)
+    })
+    setAllyDraft('')
+  }
   const input = useRef<HTMLInputElement>(null)
   const fail = (err: unknown) => showToast(err instanceof Error ? err.message : 'Não foi possível.', 'error')
 
@@ -77,7 +93,8 @@ function GameAdPanel({ view }: { view: GameAdView }) {
         <p className="dll-admin__muted">
           {playing.live ? 'Tocando agora' : 'Último'}: <strong>{playing.name}</strong>
           {' '}· {playing.startedBy ?? '?'} · {when(playing.startedAt)}
-          {' '}· {playing.allMembers ? 'todos os membros' : `para ${playing.audience.join(', ')}`}
+          {' '}· {playing.allMembers ? 'todos os membros' : playing.audience.length > 0 ? `para ${playing.audience.join(', ')}` : 'nenhum membro'}
+          {playing.characters?.length > 0 && <> · aliados: {playing.characters.join(', ')}</>}
         </p>
       )}
 
@@ -120,6 +137,41 @@ function GameAdPanel({ view }: { view: GameAdView }) {
         </label>
       </div>
 
+      <h4 className="chat-glossary__heading">Aliados ({allies.length})</h4>
+      <p className="dll-admin__muted">
+        Nick do personagem de fora da guild que usa a DLL dos aliados (allyinfo 1.5.0 ou mais nova). Recebe junto com os
+        membros escolhidos acima.
+      </p>
+      <form
+        className="market-watch__form roulette__row"
+        onSubmit={(e) => { e.preventDefault(); addAllies() }}
+      >
+        <input
+          className="chat-translator__search market-watch__field--item"
+          placeholder="Nick do aliado"
+          aria-label="Nick do personagem aliado"
+          maxLength={200}
+          value={allyDraft}
+          onChange={(e) => setAllyDraft(e.target.value)}
+        />
+        <Button size="sm" type="submit" disabled={!allyDraft.trim()}>Adicionar</Button>
+        {allies.length > 0 && (
+          <Button size="sm" variant="ghost" type="button" onClick={() => setAllies([])}>Limpar</Button>
+        )}
+      </form>
+      {allies.length > 0 && (
+        <ul className="market-watch__alerts">
+          {allies.map((n) => (
+            <li key={n.toLowerCase()}>
+              <strong>{n}</strong>{' '}
+              <Button size="sm" variant="ghost" type="button" onClick={() => setAllies(allies.filter((a) => a !== n))}>
+                Tirar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {view.ads.length > 0 && (
         <>
           <h4 className="chat-glossary__heading">ADs guardados</h4>
@@ -133,8 +185,13 @@ function GameAdPanel({ view }: { view: GameAdView }) {
                   size="sm"
                   loading={play.isPending && play.variables?.id === ad.id}
                   disabled={!canPlay}
-                  title={canPlay ? undefined : 'Escolha quem vê ou marque Todos os membros'}
-                  onClick={() => play.mutate({ id: ad.id, allMembers, memberIds: allMembers ? [] : audience.map((m) => m.id) }, {
+                  title={canPlay ? undefined : 'Escolha quem vê, um aliado ou marque Todos os membros'}
+                  onClick={() => play.mutate({
+                    id: ad.id,
+                    allMembers,
+                    memberIds: allMembers ? [] : audience.map((m) => m.id),
+                    characters: allies,
+                  }, {
                     onSuccess: () => showToast(`"${ad.name}" tocando para ${who}.`, 'success'),
                     onError: fail,
                   })}

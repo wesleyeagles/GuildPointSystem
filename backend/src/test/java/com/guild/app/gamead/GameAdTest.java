@@ -58,6 +58,7 @@ class GameAdTest {
 
     @BeforeEach void setup() {
         jdbc.update("DELETE FROM game_ad_play");
+        jdbc.update("DELETE FROM game_ad_play_character");
         jdbc.update("DELETE FROM game_ad");
         service.forget();
         service.useClock(Clock.fixed(NOW, ZoneOffset.UTC));
@@ -157,6 +158,31 @@ class GameAdTest {
         assertEquals("", game(otherNick));
         assertThrows(AppException.class, () -> service.play(as(adminId), playing.adId(),
             new GameAdService.PlayRequest(false, java.util.List.of())));
+    }
+
+    @Test void allyCharactersFromTheListGetItWithoutBeingMembers() throws Exception {
+        long id = upload();
+        // Só a lista de aliados (sem membro escolhido): o aliado recebe, o membro de fora da lista não.
+        service.play(as(adminId), id, new GameAdService.PlayRequest(false, java.util.List.of(),
+            java.util.List.of("  AliadoEnergy ", "")));
+        assertFalse(game("aliadoenergy").isEmpty());   // sem diferenciar maiúsculas
+        assertEquals("", game("OutroAliado"));
+        assertEquals("", game(memberNick));
+        assertEquals(java.util.List.of("aliadoenergy"), service.view(as(adminId)).playing().characters());
+        service.forget();                                // sobrevive a reler do banco
+        assertFalse(game("AliadoEnergy").isEmpty());
+        // Junto com "todos os membros": os dois recebem.
+        service.play(as(adminId), id, new GameAdService.PlayRequest(true, null, java.util.List.of("AliadoEnergy")));
+        assertFalse(game("AliadoEnergy").isEmpty());
+        assertFalse(game(memberNick).isEmpty());
+        // O status da allyinfo leva a versão do AD.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/ally/game/status")
+                .param("character", "AliadoEnergy").content(""))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string(GameAdService.VERSION_HEADER, Long.toString(service.version())));
+        // Sem ninguém (nem membro nem aliado): recusa.
+        assertThrows(AppException.class, () -> service.play(as(adminId), id,
+            new GameAdService.PlayRequest(false, java.util.List.of(), java.util.List.of(" "))));
     }
 
     @Test void deletingStopsIt() throws Exception {

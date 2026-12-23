@@ -16,6 +16,7 @@ public class AllyController {
     private final AllyLiveService live;
     private final MapOverviewViewerService viewers;
     private final com.guild.app.pbstatus.PbStatusService pbStatus;
+    private final com.guild.app.gamead.GameAdService gameAds;
 
     /** DLL dos aliados (allyinfo; público, pelo nome do personagem; liberado no SecurityConfig). */
     @PostMapping(value = "/api/ally/game/status", produces = "text/plain;charset=UTF-8")
@@ -25,6 +26,8 @@ public class AllyController {
         var response = org.springframework.http.ResponseEntity.ok();
         // Kbase dos PBs: este aliado le a pagina do PC dele e manda (allyinfo 1.2.0+; as antigas ignoram).
         if (pbStatus.claimRelay(character, false)) response.header(com.guild.app.pbstatus.PbStatusService.RELAY_HEADER, "1");
+        // AD no jogo: a allyinfo 1.5.0+ pede o AD quando esta versão muda (só toca para os aliados da lista do Admin).
+        response.header(com.guild.app.gamead.GameAdService.VERSION_HEADER, Long.toString(gameAds.version()));
         return response.body(reply);
     }
 

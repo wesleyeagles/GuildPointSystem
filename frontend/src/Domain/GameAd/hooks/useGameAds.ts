@@ -26,6 +26,8 @@ export interface GameAdPlaying {
   /** false = só a lista em audience (nicks). */
   allMembers: boolean
   audience: string[]
+  /** Personagens aliados (DLL allyinfo 1.5.0+) que também recebem. */
+  characters: string[]
 }
 
 /** Só vem preenchido para Admin/Líder. */
@@ -77,8 +79,8 @@ export function useUploadGameAd() {
 export function usePlayGameAd() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, allMembers, memberIds }: { id: number; allMembers: boolean; memberIds: number[] }) =>
-      apiClient<GameAdView>(`/ads/${id}/play`, { method: 'POST', body: { allMembers, memberIds } }),
+    mutationFn: ({ id, allMembers, memberIds, characters }: { id: number; allMembers: boolean; memberIds: number[]; characters: string[] }) =>
+      apiClient<GameAdView>(`/ads/${id}/play`, { method: 'POST', body: { allMembers, memberIds, characters } }),
     onSuccess: (data) => queryClient.setQueryData(gameAdKeys.all, data),
   })
 }

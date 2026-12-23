@@ -61,13 +61,21 @@ public class GameAdService {
     /** Testes: relógio fixo (pelo método: o campo do proxy do Spring não é o do serviço). */
     public void useClock(Clock value) { clock = value; }
 
-    /** audience: ids dos membros escolhidos; null = todos os membros. */
-    public record Play(long version, long adId, int size, String sha256, Instant startedAt, Set<Long> audience) {}
+    /**
+     * audience: ids dos membros escolhidos; null = todos os membros. characters: nicks de fora da guild (aliados com a
+     * allyinfo 1.5.0+), em minúsculas, que recebem além dos membros.
+     */
+    public record Play(long version, long adId, int size, String sha256, Instant startedAt, Set<Long> audience,
+                       Set<String> characters) {}
     public record Ad(long id, String name, int size, String sha256, String uploadedBy, Instant createdAt) {}
-    /** audience: nicks da lista (vazia quando allMembers). */
+    /** audience: nicks da lista (vazia quando allMembers); characters: personagens aliados. */
     public record Playing(long adId, String name, String startedBy, Instant startedAt, boolean live, boolean allMembers,
-                          List<String> audience) {}
-    public record PlayRequest(Boolean allMembers, List<Long> memberIds) {}
+                          List<String> audience, List<String> characters) {}
+    /** characters: nicks de personagens aliados (DLL allyinfo), opcionais. */
+    public record PlayRequest(Boolean allMembers, List<Long> memberIds, List<String> characters) {
+        public PlayRequest(Boolean allMembers, List<Long> memberIds) { this(allMembers, memberIds, null); }
+    }
+    public static final int MAX_CHARACTER = 40;
     /** Vazio para quem não é Admin/Líder. */
     public record View(boolean canManage, List<Ad> ads, Playing playing, int maxBytes) {}
     public record CachedFile(long id, byte[] data) {}
@@ -111,8 +119,10 @@ public class GameAdService {
                 List<String> audience = all ? List.of() : jdbc.queryForList("""
                     SELECT m.nickname FROM game_ad_play_member g JOIN member m ON m.id = g.member_id
                     ORDER BY lower(m.nickname)""", String.class);
+                List<String> characters = jdbc.queryForList(
+                    "SELECT character_name FROM game_ad_play_character ORDER BY character_name", String.class);
                 return new Playing(r.getLong("ad_id"), r.getString("name"), r.getString("nickname"), started,
-                    live(started), all, audience);
+                    live(started), all, audience, characters);
             }).stream().findFirst().orElse(null);
     }
 
@@ -152,12 +162,21 @@ public class GameAdService {
     public synchronized View play(MemberPrincipal actor, long adId, PlayRequest request) {
         Member admin = admin(actor);
         boolean all = request == null || request.allMembers() == null || request.allMembers();
+        Set<String> characters = new LinkedHashSet<>();
+        for (String name : request == null || request.characters() == null ? List.<String>of() : request.characters()) {
+            String clean = name == null ? "" : name.strip().toLowerCase(java.util.Locale.ROOT);
+            if (clean.isEmpty()) continue;
+            if (clean.length() > MAX_CHARACTER || clean.chars().anyMatch(c -> c < ' ' || c == '\t'))
+                throw invalid("Nick de aliado inválido: " + name.strip());
+            characters.add(clean);
+        }
+        if (characters.size() > MAX_AUDIENCE) throw invalid("No máximo " + MAX_AUDIENCE + " aliados na lista.");
         Set<Long> audience = null;
         if (!all) {
             audience = new LinkedHashSet<>();
             for (Long id : request.memberIds() == null ? List.<Long>of() : request.memberIds())
                 if (id != null) audience.add(id);
-            if (audience.isEmpty()) throw invalid("Escolha os membros que vão ver o AD.");
+            if (audience.isEmpty() && characters.isEmpty()) throw invalid("Escolha os membros que vão ver o AD.");
             if (audience.size() > MAX_AUDIENCE) throw invalid("No máximo " + MAX_AUDIENCE + " membros na lista.");
             for (Long id : audience)
                 if (members.findById(id).filter(m -> m.getStatus() == MemberStatus.APROVADO && m.getDeletedAt() == null).isEmpty())
@@ -175,12 +194,15 @@ public class GameAdService {
             adId, version, admin.getId(), Timestamp.from(now), all);
         jdbc.update("DELETE FROM game_ad_play_member");
         if (audience != null) for (Long id : audience) jdbc.update("INSERT INTO game_ad_play_member(member_id) VALUES (?)", id);
+        jdbc.update("DELETE FROM game_ad_play_character");
+        for (String c : characters) jdbc.update("INSERT INTO game_ad_play_character(character_name) VALUES (?)", c);
         current.set(Optional.of(new Play(version, adId, (Integer) rows.get(0)[1], (String) rows.get(0)[2], now,
-            audience == null ? null : Set.copyOf(audience))));
+            audience == null ? null : Set.copyOf(audience), Set.copyOf(characters))));
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("name", rows.get(0)[0]);
         payload.put("allMembers", all);
         if (audience != null) payload.put("members", audience.size());
+        if (!characters.isEmpty()) payload.put("allies", List.copyOf(characters));
         audit.log(AuditLogType.GAME_AD_PLAYED, admin, null, payload);
         return new View(true, ads(), playing(), MAX_BYTES);
     }
@@ -207,7 +229,8 @@ public class GameAdService {
             SELECT p.version, p.ad_id, a.file_size, a.sha256, p.started_at, p.all_members FROM game_ad_play p
             JOIN game_ad a ON a.id = p.ad_id WHERE p.id = 1""",
             (r, n) -> new Play(r.getLong(1), r.getLong(2), r.getInt(3), r.getString(4), r.getTimestamp(5).toInstant(),
-                r.getBoolean(6) ? null : Set.copyOf(jdbc.queryForList("SELECT member_id FROM game_ad_play_member", Long.class))))
+                r.getBoolean(6) ? null : Set.copyOf(jdbc.queryForList("SELECT member_id FROM game_ad_play_member", Long.class)),
+                Set.copyOf(jdbc.queryForList("SELECT character_name FROM game_ad_play_character", String.class))))
             .stream().findFirst();
         current.compareAndSet(null, loaded);
         return current.get();
@@ -230,11 +253,16 @@ public class GameAdService {
      */
     public Optional<String> forGame(String character) {
         Optional<Play> play = current().filter(p -> live(p.startedAt()));
-        if (play.isEmpty() || language.isEnglish(character) || !shouts.isMember(character)) return Optional.empty();
+        if (play.isEmpty() || character == null || character.isBlank() || language.isEnglish(character)) return Optional.empty();
         Play p = play.get();
-        if (p.audience() != null && members.findByGameCharacter(character.strip()).stream()
-                .noneMatch(m -> p.audience().contains(m.getId())))
-            return Optional.empty();
+        // Aliado da lista (allyinfo 1.5.0+): recebe sem ser membro.
+        boolean ally = p.characters().contains(character.strip().toLowerCase(java.util.Locale.ROOT));
+        if (!ally) {
+            if (!shouts.isMember(character)) return Optional.empty();
+            if (p.audience() != null && members.findByGameCharacter(character.strip()).stream()
+                    .noneMatch(m -> p.audience().contains(m.getId())))
+                return Optional.empty();
+        }
         return Optional.of(p.version() + "\t" + p.adId() + "\t" + p.size() + "\t" + p.sha256() + "\n");
     }
 
