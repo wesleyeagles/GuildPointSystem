@@ -55,7 +55,7 @@ class GrResourcePrivacyTest {
             default -> throw new AssertionError("Unexpected member operation: "+method.getName());
         });
         access=new GrMapService(jdbc,new ObjectMapper(),"");
-        service=new ResourceSpawnService(jdbc,members,null,null,access);
+        service=new ResourceSpawnService(jdbc,members,null,null,access,new com.guild.app.newyear.EventMobService());
     }
     MemberPrincipal principal(long id){return new MemberPrincipal(accounts.get(id));}
     UsernamePasswordAuthenticationToken auth(long id){var p=principal(id);return new UsernamePasswordAuthenticationToken(p,null,p.getAuthorities());}

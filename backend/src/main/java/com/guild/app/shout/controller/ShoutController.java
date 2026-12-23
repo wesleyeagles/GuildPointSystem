@@ -39,6 +39,7 @@ public class ShoutController {
     private final com.guild.app.pbstatus.PbStatusService pbStatus;
     private final com.guild.app.marquee.MarqueeService marquee;
     private final com.guild.app.gamead.GameAdService gameAds;
+    private final com.guild.app.newyear.NewYearService newYear;
 
     /**
      * "id&lt;TAB&gt;autor&lt;TAB&gt;mensagem"; 204 = nenhum shout ativo para este personagem. Toda DLL no mundo
@@ -63,6 +64,8 @@ public class ShoutController {
         if (character != null && !character.isBlank()) headers.set(GameLanguage.HEADER, language.code(character));
         // Kbase dos PBs: este membro le a pagina do PC dele e manda (DLL 1.86.0+; as antigas ignoram).
         if (pbStatus.claimRelay(character, true)) headers.set(com.guild.app.pbstatus.PbStatusService.RELAY_HEADER, "1");
+        // Evento de Ano Novo: este membro le uma pagina de cerberus-games.com/tree (DLL 1.96.0+; as antigas ignoram).
+        newYear.claimRelay(character, service::isMember).ifPresent(code -> headers.set(com.guild.app.newyear.NewYearService.RELAY_HEADER, code));
         return service.forGame(character)
             .map(s -> ResponseEntity.ok().headers(headers).body(s.id() + "\t" + s.author() + "\t" + s.message() + "\n"))
             .orElseGet(() -> ResponseEntity.noContent().headers(headers).build());

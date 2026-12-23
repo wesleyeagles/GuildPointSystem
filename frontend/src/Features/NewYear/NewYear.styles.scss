@@ -1,0 +1,131 @@
+.new-year {
+  display: flex;
+  flex-direction: column;
+  gap: theme.$spacing-lg;
+
+  h3 {
+    margin: 0 0 theme.$spacing-sm;
+    font-size: theme.$font-size-ui;
+    color: theme.$color-text-muted;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  &__muted { margin: 0; color: theme.$color-text-muted; }
+  &__warn { margin: 0; color: theme.$color-warning; }
+  &__ok { margin: 0 0 theme.$spacing-sm; color: theme.$color-success; }
+  &__note { margin: theme.$spacing-sm 0 0; font-size: 0.9em; }
+  &__small { font-size: 0.85em; }
+  &__mono { font-family: theme.$font-mono; white-space: nowrap; }
+  &__detail { display: block; font-size: 0.85em; }
+  &__soon td { color: theme.$color-amber; }
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+
+    th, td {
+      text-align: left;
+      padding: 6px theme.$spacing-sm;
+      border-bottom: 1px solid theme.$color-border;
+      vertical-align: top;
+    }
+
+    th { color: theme.$color-text-muted; font-weight: 500; }
+  }
+
+  &__races {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: theme.$spacing-md;
+  }
+
+  &__race {
+    padding: theme.$spacing-md;
+    border: 1px solid theme.$color-border;
+    border-radius: theme.$radius-md;
+    display: flex;
+    flex-direction: column;
+    gap: theme.$spacing-sm;
+
+    &--ours { border-color: theme.$color-primary; }
+  }
+
+  &__decoration-head {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  &__bar {
+    height: 6px;
+    border-radius: 3px;
+    background: theme.$color-bg-elevated;
+    overflow: hidden;
+
+    span {
+      display: block;
+      height: 100%;
+      background: theme.$color-success;
+    }
+  }
+
+  &__tabs {
+    display: flex;
+    gap: theme.$spacing-xs;
+
+    button {
+      background: none;
+      border: 1px solid theme.$color-border;
+      color: theme.$color-text-muted;
+      padding: 2px theme.$spacing-sm;
+      cursor: pointer;
+      border-radius: theme.$radius-sm;
+
+      &.is-active { color: theme.$color-text; border-color: theme.$color-primary; }
+    }
+  }
+
+  &__boards, &__columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: theme.$spacing-md;
+  }
+
+  &__board {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 420px;
+    overflow-y: auto;
+
+    li {
+      display: flex;
+      gap: theme.$spacing-sm;
+      padding: 2px theme.$spacing-xs;
+      border-bottom: 1px solid theme.$color-border;
+
+      &.is-guild { color: theme.$color-success; font-weight: 600; }
+      &.is-cut { border-bottom: 2px solid theme.$color-amber; }
+      &.is-out { opacity: 0.55; }
+    }
+  }
+
+  &__rank { width: 2.2em; color: theme.$color-text-muted; text-align: right; }
+  &__name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  &__config {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: theme.$spacing-md;
+    margin-top: theme.$spacing-md;
+
+    label { display: flex; flex-direction: column; gap: theme.$spacing-xs; color: theme.$color-text-muted; }
+    input, select { @include theme.field-input; width: auto; }
+  }
+
+  &__cost, &__list {
+    margin: theme.$spacing-md 0;
+    padding-left: theme.$spacing-lg;
+  }
+}

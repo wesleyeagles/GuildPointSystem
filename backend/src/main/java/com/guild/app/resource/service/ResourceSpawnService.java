@@ -58,6 +58,7 @@ public class ResourceSpawnService {
     private final AuditLogService audit;
     private final WebSocketPublisher websocket;
     private final GrMapService privateMap;
+    private final com.guild.app.newyear.EventMobService eventMobs;
     Clock clock = Clock.systemUTC();
 
     public record View(int areaW, int areaH, int offX, int offY, int minX, int maxZ, double scaleX, double scaleY) {}
@@ -112,6 +113,16 @@ public class ResourceSpawnService {
      */
     @Transactional
     public String game(String character, int map, long since, String body) {
+        return game(character, map, since, body, false);
+    }
+
+    /**
+     * {@code events}: a DLL 1.96.0+ entende as linhas {@code E} dos mobs do evento de Ano Novo
+     * ({@link com.guild.app.newyear.EventMobService}); elas vão para todo membro aprovado em Ether, na lista ou não.
+     * Os mobs do evento nunca entram no mapa de recursos.
+     */
+    @Transactional
+    public String game(String character, int map, long since, String body, boolean events) {
         Member member = user(character).orElseThrow(() ->
             new AppException("Personagem não é de membro aprovado.", HttpStatus.FORBIDDEN));
         if (!MAPS.containsKey(map)) throw new AppException("Mapa sem recursos.", HttpStatus.BAD_REQUEST);
@@ -120,6 +131,7 @@ public class ResourceSpawnService {
         Instant now = clock.instant();
         // Lock before touching spawn/mob rows: a late-committing writer must not fall behind a saved cursor.
         // Empty-body polls and map projection updates do not take this lock.
+        if (map == com.guild.app.newyear.EventMobService.MAP) lines = takeEventMobs(lines);
         if (lines.stream().anyMatch(l -> l.startsWith("S\t") || l.startsWith("D\t") || l.startsWith("G\t")))
             jdbc.queryForObject("SELECT revision FROM resource_history_cursor WHERE map_code=? FOR UPDATE", Long.class, map);
         boolean changed = false;
@@ -131,9 +143,31 @@ public class ResourceSpawnService {
             else if (f.length == 9 && f[0].equals("V")) saveView(map, f, now);
         }
         if (changed) websocket.publishResourcesChanged(map);
-        if (!(map == GrCatalog.MAP ? authenticatedGr(member) && grListed(member.getId()) : listed(member.getId()))) return NO_DOTS;
+        String live = events && map == com.guild.app.newyear.EventMobService.MAP ? eventMobs.lines() : "";
+        if (!(map == GrCatalog.MAP ? authenticatedGr(member) && grListed(member.getId()) : listed(member.getId()))) return NO_DOTS + live;
         String result = dots(map, Math.max(0, since));
-        return "A\t1\n" + result + (map == GrCatalog.MAP ? grIdentities(result) : deaths(map, now));
+        return "A\t1\n" + result + (map == GrCatalog.MAP ? grIdentities(result) : deaths(map, now)) + live;
+    }
+
+    /** Separa as linhas S/D dos mobs do evento de Ano Novo (vão para o registro ao vivo); devolve as outras. */
+    private List<String> takeEventMobs(List<String> lines) {
+        List<String> rest = new ArrayList<>(lines.size());
+        for (String line : lines) {
+            String[] f = line.split("\t", -1);
+            boolean sighting = f.length == 5 && f[0].equals("S"), death = f.length == 3 && f[0].equals("D");
+            String name = sighting ? f[4].strip() : death ? f[2].strip() : null;
+            if (name == null || !com.guild.app.newyear.EventMobService.isEventMob(name)) { rest.add(line); continue; }
+            try {
+                long serial = Long.parseLong(f[1]);
+                if (serial < 0) continue;
+                if (death) { eventMobs.died(serial, name); continue; }
+                int x = Integer.parseInt(f[2]), z = Integer.parseInt(f[3]);
+                if (Math.abs((long) x) <= MAX_COORDINATE && Math.abs((long) z) <= MAX_COORDINATE) eventMobs.seen(serial, name, x, z);
+            } catch (NumberFormatException ignored) {
+                // linha estragada: ignora
+            }
+        }
+        return rest;
     }
 
     /** O mob sumiu da lista com o personagem perto: morreu. Só a primeira notícia vale. */

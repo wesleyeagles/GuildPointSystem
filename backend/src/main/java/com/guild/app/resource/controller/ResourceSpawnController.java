@@ -32,8 +32,9 @@ public class ResourceSpawnController {
     /** Mobs vistos pela DLL no mapa {@code map}; devolve os pontos do mapa (só para quem está na lista). */
     @PostMapping(value = "/game", produces = "text/plain;charset=UTF-8")
     public String game(@RequestParam(required = false) String character, @RequestParam int map,
-                       @RequestParam(defaultValue = "0") long since, @RequestBody(required = false) String body) {
-        return service.game(character, map, since, body);
+                       @RequestParam(defaultValue = "0") long since, @RequestParam(defaultValue = "0") int ev,
+                       @RequestBody(required = false) String body) {
+        return service.game(character, map, since, body, ev == 1);
     }
 
     @PreAuthorize("isAuthenticated()")

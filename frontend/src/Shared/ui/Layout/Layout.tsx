@@ -37,6 +37,7 @@ const NAV_GROUPS: { to: string; label: string; icon: NavIconName }[][] = [
     { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
     { to: '/events', label: 'Eventos', icon: 'calendar' },
     { to: '/cw', label: 'CW', icon: 'swords' },
+    { to: '/ano-novo', label: 'Ano Novo', icon: 'star' },
     { to: '/party', label: 'Party', icon: 'users' },
   ],
   [

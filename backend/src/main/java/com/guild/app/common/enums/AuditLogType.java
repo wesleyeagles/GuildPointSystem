@@ -65,7 +65,8 @@ public enum AuditLogType {
     MARQUEE_REMOVED,
     GAME_AD_UPLOADED,
     GAME_AD_PLAYED,
-    GAME_AD_DELETED;
+    GAME_AD_DELETED,
+    NEW_YEAR_CONFIG_UPDATED;
 
     public boolean isEquipmentPrivate() {
         return this == EQUIPMENT_CHANGED || this == EQUIPMENT_CATALOG_IMPORTED;

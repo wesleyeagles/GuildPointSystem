@@ -25,6 +25,7 @@ const LOG_TYPE_LABELS: Record<AuditLogType, string> = {
   GAME_AD_UPLOADED: 'AD do jogo enviado',
   GAME_AD_PLAYED: 'AD tocado no jogo',
   GAME_AD_DELETED: 'AD do jogo apagado',
+  NEW_YEAR_CONFIG_UPDATED: 'Pontos das quests de Ano Novo alterados',
   DLL_RELEASED: 'Nova versão da DLL',
   PARTY_QUEUE_UPDATED: 'Fila de PT atualizada',
   ROTATION_UPDATED: 'Rotação atualizada',
@@ -135,6 +136,8 @@ export function formatLogDetails(log: AuditLogEntry): string {
     case 'GAME_AD_PLAYED':
     case 'GAME_AD_DELETED':
       return str(p.name)
+    case 'NEW_YEAR_CONFIG_UPDATED':
+      return `${str(p.questPoints)} pts por quest, limite ${str(p.dailyCap)} por dia`
     case 'MARQUEE_REMOVED':
       return str(p.text)
     case 'ROULETTE_SPUN':

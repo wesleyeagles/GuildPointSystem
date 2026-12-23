@@ -110,6 +110,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/pb-status/game").permitAll()
                         // Pagina da kbase lida pela DLL escolhida (a Cerberus barra o IP do servidor)
                         .requestMatchers(HttpMethod.POST, "/api/pb-status/game/page").permitAll()
+                        // Evento de Ano Novo (DLL 1.96.0): secao da ampulheta, pagina do /tree e quests entregues, pelo personagem.
+                        .requestMatchers(HttpMethod.GET, "/api/new-year/game").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/new-year/game/page", "/api/new-year/game/quest").permitAll()
                         // Card de evento no jogo pela DLL: so responde/resgata para personagem de membro aprovado.
                         .requestMatchers(HttpMethod.GET, "/api/events/game").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/events/game/*/claim").permitAll()

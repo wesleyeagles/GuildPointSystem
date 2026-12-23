@@ -33,6 +33,7 @@ import { PbHistoryPage } from '@/Features/PbHistory/PbHistory'
 import { LootPage } from '@/Features/Loot/Loot'
 import { AutoPointsPage } from '@/Features/AutoPoints/AutoPoints'
 import { CwAttendancePage } from '@/Features/CwAttendance/CwAttendance'
+import { NewYearPage } from '@/Features/NewYear/NewYear'
 import { LocationHistoryPage } from '@/Features/LocationHistory/LocationHistory'
 import { WanderingQuestPage } from '@/Features/WanderingQuest/WanderingQuest'
 import { MemeVideoPlayerPage } from '@/Features/MemeVideo/MemeVideoPlayer'
@@ -71,6 +72,7 @@ function App() {
               <Route path="objectives" element={<Navigate to="/events?tab=objectives" replace />} />
               <Route path="events" element={<EventsPage />} />
               <Route path="cw" element={<CwAttendancePage />} />
+              <Route path="ano-novo" element={<NewYearPage />} />
               <Route path="items" element={<Navigate to="/auctions?tab=items" replace />} />
               <Route path="equipment" element={<EquipmentRoute />} />
               <Route path="quests" element={<QuestsPage />} />
