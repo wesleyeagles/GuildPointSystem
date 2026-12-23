@@ -13,11 +13,14 @@ type Step = {
   text: string | null
   rewards: Reward[]
   mob?: string
+  npc?: string
   mobCode?: string
   model?: string | null
 }
 
 const APPROX = new Set(['shadow-of-elios'])
+/** No cliente da Cerberus estes 5 NPCs são cópias do mesmo arquivo de modelo (NEUTRALC_COINEXCHANGE_017). */
+const SHARED_NPC = 'npc-neutral-guardian'
 
 /**
  * Cadeia de quests do Wandering Silence, montada do cliente da Cerberus (Quest.edf + NDQuest.edf), com os ícones dos
@@ -30,7 +33,7 @@ export function WanderingQuestPage() {
       <Panel title="Cadeia de quests do Wandering Silence" code="ADM">
         <p className="wandering-quest__muted">
           Montada dos arquivos do cliente da Cerberus. A ordem segue a tabela de quests e os itens que passam de uma quest
-          para a outra (quem liga as quests é o servidor). Os mobs são os modelos do cliente, com as animações do jogo:
+          para a outra (quem liga as quests é o servidor). Mobs e NPCs são os modelos do cliente, com as animações do jogo:
           arraste para girar, role para aproximar.
         </p>
         <ol className="wandering-quest__steps">
@@ -39,8 +42,14 @@ export function WanderingQuestPage() {
               <span className="wq-step__num">{i + 1}</span>
               {s.model && (
                 <div className="wq-step__mob">
-                  <MobViewer model={s.model} label={s.mob ?? ''} />
+                  <MobViewer model={s.model} label={s.mob ?? s.npc ?? ''} />
+                  <p className="wq-step__approx">{s.mob ?? s.npc}</p>
                   {APPROX.has(s.model) && <p className="wq-step__approx">Modelo base (aproximado): o da Cerberus está cifrado no cliente.</p>}
+                  {s.model === SHARED_NPC && (
+                    <p className="wq-step__approx">
+                      No cliente, Guardian of the Abyss, Blind Seer, Guardian of Choice, Logos-01 e Wanderer of Dust usam o mesmo modelo.
+                    </p>
+                  )}
                 </div>
               )}
               <div className="wq-step__body">

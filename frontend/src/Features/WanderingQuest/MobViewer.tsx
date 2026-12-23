@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 
-const CLIPS = ['Parado', 'Andando', 'Atacando', 'Morrendo'] as const
-type Clip = (typeof CLIPS)[number]
 
 type Props = {
   /** Arquivo em /quest-wandering/models (sem .glb). */
@@ -10,7 +8,7 @@ type Props = {
 }
 
 type Controller = {
-  play: (clip: Clip) => void
+  play: (clip: string) => void
   setSolid: (solid: boolean) => void
   dispose: () => void
 }
@@ -18,20 +16,33 @@ type Controller = {
 /**
  * Modelo 3D animado de um mob, convertido do cliente da Cerberus (.msh + .ANI → .glb). A transparência vem da textura
  * do jogo: material com alfa igual na textura toda (o Wandering Silence, 20%) fica translúcido como no jogo.
- * O three.js só é baixado quando esta página abre.
+ * O three.js só é baixado quando esta página abre, e cada modelo só existe enquanto está perto da tela (o navegador
+ * aguenta poucos contextos WebGL ao mesmo tempo). Os botões são as animações que o modelo tem.
  */
 export function MobViewer({ model, label }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const ctrl = useRef<Controller | null>(null)
-  const [clip, setClip] = useState<Clip>('Parado')
+  const [clip, setClip] = useState('Parado')
+  const [clips, setClips] = useState<string[]>([])
   const [translucent, setTranslucent] = useState<number | null>(null)
   const [solid, setSolid] = useState(false)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [near, setNear] = useState(false)
+  const wanted = useRef({ clip: 'Parado', solid: false })
+
+  // só monta a cena quando o modelo está perto da tela
+  useEffect(() => {
+    const el = host.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '400px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
 
   useEffect(() => {
     let cancelled = false
     const el = host.current
-    if (!el) return
+    if (!el || !near) return
     void (async () => {
       try {
         const THREE = await import('three')
@@ -67,6 +78,7 @@ export function MobViewer({ model, label }: Props) {
         root.traverse((o) => {
           const mesh = o as InstanceType<typeof THREE.Mesh>
           if (!mesh.isMesh) return
+          mesh.frustumCulled = false // os limites da malha com skinning ficam no espaço de amarração
           const m = mesh.material as Mat
           if (mats.some((x) => x.m === m)) return
           const uniform = m.userData?.uniformAlpha === true
@@ -83,20 +95,9 @@ export function MobViewer({ model, label }: Props) {
         })
         setTranslucent(uniformAlpha)
 
-        const box = new THREE.Box3().setFromObject(root)
-        const size = box.getSize(new THREE.Vector3())
-        const center = box.getCenter(new THREE.Vector3())
-        const radius = Math.max(size.x, size.y, size.z) * 0.62
-        controls.target.copy(center)
-        camera.position.set(center.x + radius * 1.4, center.y + radius * 0.5, center.z + radius * 2.4)
-        camera.near = radius / 50
-        camera.far = radius * 50
-        camera.updateProjectionMatrix()
-        controls.update()
-
         const mixer = new THREE.AnimationMixer(root)
         let action: InstanceType<typeof THREE.AnimationAction> | null = null
-        const play = (name: Clip) => {
+        const play = (name: string) => {
           const c = gltf.animations.find((a) => a.name === name)
           if (!c) return
           const next = mixer.clipAction(c)
@@ -107,7 +108,26 @@ export function MobViewer({ model, label }: Props) {
           if (action && action !== next) action.crossFadeTo(next, 0.2, false)
           action = next
         }
-        play('Parado')
+        const names = gltf.animations.map((a) => a.name)
+        const first = names.includes(wanted.current.clip) ? wanted.current.clip : (names[0] ?? '')
+        play(first)
+
+        // enquadra pelo primeiro quadro já com os ossos aplicados
+        mixer.update(0)
+        root.updateMatrixWorld(true)
+        root.traverse((o) => { const sm = o as InstanceType<typeof THREE.SkinnedMesh>; if (sm.isSkinnedMesh) sm.skeleton.update() })
+        const box = new THREE.Box3().setFromObject(root, true)
+        // a esfera que envolve o modelo cabe inteira na câmera, de qualquer ângulo (ela gira sozinha)
+        const sphere = box.getBoundingSphere(new THREE.Sphere())
+        const center = sphere.center
+        const radius = sphere.radius
+        const distance = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 0.85
+        controls.target.copy(center)
+        camera.position.copy(center).add(new THREE.Vector3(0.5, 0.25, 0.83).normalize().multiplyScalar(distance))
+        camera.near = radius / 50
+        camera.far = radius * 50
+        camera.updateProjectionMatrix()
+        controls.update()
 
         const resize = () => {
           const w = el.clientWidth, h = el.clientHeight
@@ -159,6 +179,9 @@ export function MobViewer({ model, label }: Props) {
             renderer.domElement.remove()
           },
         }
+        ctrl.current.setSolid(wanted.current.solid)
+        setClips(names)
+        setClip(first)
         setState('ready')
       } catch {
         if (!cancelled) setState('error')
@@ -168,11 +191,12 @@ export function MobViewer({ model, label }: Props) {
       cancelled = true
       ctrl.current?.dispose()
       ctrl.current = null
+      setState('loading')
     }
-  }, [model])
+  }, [model, near])
 
-  const choose = (c: Clip) => { setClip(c); ctrl.current?.play(c) }
-  const toggleSolid = () => { const s = !solid; setSolid(s); ctrl.current?.setSolid(s) }
+  const choose = (c: string) => { setClip(c); wanted.current.clip = c; ctrl.current?.play(c) }
+  const toggleSolid = () => { const s = !solid; setSolid(s); wanted.current.solid = s; ctrl.current?.setSolid(s) }
 
   return (
     <div className="mob-viewer">
@@ -181,7 +205,7 @@ export function MobViewer({ model, label }: Props) {
         {state === 'error' && <span className="mob-viewer__status">Não foi possível carregar o modelo.</span>}
       </div>
       <div className="mob-viewer__clips">
-        {CLIPS.map((c) => (
+        {clips.map((c) => (
           <button key={c} type="button" className={c === clip ? 'is-active' : undefined} onClick={() => choose(c)} disabled={state !== 'ready'}>
             {c}
           </button>

@@ -13,7 +13,9 @@
         "icon": "letter-of-feats.png",
         "dest": null
       }
-    ]
+    ],
+    "npc": "Guardian of the Abyss",
+    "model": "npc-neutral-guardian"
   },
   {
     "row": 4069,
@@ -29,7 +31,9 @@
         "icon": "crystal-of-silence.png",
         "dest": null
       }
-    ]
+    ],
+    "npc": "Wandering Old Man",
+    "model": "npc-wandering-old-man"
   },
   {
     "row": 4078,
@@ -45,7 +49,9 @@
         "icon": "jump-into-the-sky.png",
         "dest": "Ether"
       }
-    ]
+    ],
+    "npc": "Guardian of the Abyss",
+    "model": "npc-neutral-guardian"
   },
   {
     "row": 4079,
@@ -80,7 +86,9 @@
         "icon": "listener-s-mask.png",
         "dest": null
       }
-    ]
+    ],
+    "npc": "Blind Seer",
+    "model": "npc-neutral-guardian"
   },
   {
     "row": 4149,
@@ -127,7 +135,9 @@
         "icon": "tunnel-of-disagreement.png",
         "dest": "Elan"
       }
-    ]
+    ],
+    "npc": "Fiery Guardian",
+    "model": "npc-fiery-guardian"
   },
   {
     "row": 4151,
@@ -143,7 +153,9 @@
         "icon": "heart-balance.png",
         "dest": null
       }
-    ]
+    ],
+    "npc": "Guardian of Choice",
+    "model": "npc-neutral-guardian"
   },
   {
     "row": 4152,
@@ -159,7 +171,9 @@
         "icon": "powder-of-silence.png",
         "dest": "Laboratório"
       }
-    ]
+    ],
+    "npc": "Guardian of Choice",
+    "model": "npc-neutral-guardian"
   },
   {
     "row": 4153,
@@ -175,7 +189,9 @@
         "icon": "tears-of-the-machine.png",
         "dest": "Ether"
       }
-    ]
+    ],
+    "npc": "Logos-01",
+    "model": "npc-neutral-guardian"
   },
   {
     "row": 4426,
@@ -203,7 +219,9 @@
     "kind": "talk",
     "note": "Outra charada, sem tempo para pensar.",
     "text": "Have you reached the end of the path? Or have you just started it? I'll ask a question, and only the right choice will decide who you are. Let me know when you're ready... there will be no time to think.",
-    "rewards": []
+    "rewards": [],
+    "npc": "Wanderer of Dust",
+    "model": "npc-neutral-guardian"
   },
   {
     "row": 4510,
@@ -219,7 +237,9 @@
         "icon": "heart-stone.png",
         "dest": null
       }
-    ]
+    ],
+    "npc": "Wanderer of Dust",
+    "model": "npc-neutral-guardian"
   },
   {
     "row": 4542,
