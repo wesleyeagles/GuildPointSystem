@@ -16,10 +16,15 @@ export type Particle = {
 }
 export type KnifeAsset = { id: string; glb: string; pieces: string[]; bounds: number[][]; glows: Glow[]; particles: Particle[] }
 /** armorGlows: brilhos dos .EFF das armaduras da Cora, por roupa ("armor203") e peça ("U0"; "U*" = toda a parte de cima). */
-export type KnifeData = { finger: number[]; knives: KnifeAsset[]; armorGlows?: Record<string, Glow[]> }
+/** jetpacks: Cloak da Cora (normal / gold / newyear), peças no espaço do osso "Bip01 Spine1". */
+export type KnifeData = { finger: number[]; knives: KnifeAsset[]; armorGlows?: Record<string, Glow[]>; jetpacks?: KnifeAsset[] }
 
 export type SceneMode = 'cora' | 'knife'
-export type SceneState = { knife: KnifeAsset; mode: SceneMode; outfit: string; clip: string; effects: boolean }
+/**
+ * jetpack: id do jetpack nas costas da Cora ('' = sem jetpack). wings: asas abertas (voando). Parado, o jogo deixa as
+ * asas fechadas: no CLOAK_*_DEFAULT.ANI os ossos "BONE Cloak Wing*" vão a escala 0; no _USE.ANI crescem até 1.
+ */
+export type SceneState = { knife: KnifeAsset; mode: SceneMode; outfit: string; clip: string; effects: boolean; jetpack: string; wings: boolean }
 export type SceneController = {
   update: (s: SceneState) => Promise<void>
   clips: string[]
@@ -28,6 +33,9 @@ export type SceneController = {
 
 const BASE = '/facas-ano-novo/'
 const FINGER = 'Bip01_R_Finger0'
+const SPINE = 'Bip01_Spine1'
+/** Jetpack: alfa 0 recorta as asas; alfa baixo (painéis do New Year) continua sólido e vira máscara do brilho. */
+const JETPACK_CUT = 0.05
 
 /** Passo a passo do cliente (SptEmitter): cada trecho anda (alvo - atual) / duração; zrot soma o valor do trecho. */
 function channel(keys: Key[], pick: (k: Key) => number[] | null, fallback: number[], age: number, accumulate = false): number[] {
@@ -101,7 +109,8 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
   })
   scene.add(coraRoot)
   const finger = coraRoot.getObjectByName(FINGER)
-  if (!finger) throw new Error('osso da mão não encontrado')
+  const spine = coraRoot.getObjectByName(SPINE)
+  if (!finger || !spine) throw new Error('osso da mão não encontrado')
   const mixer = new THREE.AnimationMixer(coraRoot)
   let action: THREEType.AnimationAction | null = null
   const clips = cora.animations.map((a) => a.name)
@@ -117,10 +126,10 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
 
   // ---- a faca atual ----
   type Emitter = { p: Particle; anchor: THREEType.Matrix4; meshes: THREEType.Mesh[]; mats: THREEType.ShaderMaterial[]; geo: THREEType.BufferGeometry }
-  let knifeObj: THREEType.Object3D | null = null
-  let knifeId = ''
-  const overlays: THREEType.ShaderMaterial[] = []
-  let emitters: Emitter[] = []
+  /** Faca na mão ou jetpack nas costas: malhas do .glb, camadas de brilho e emissores de partículas. */
+  type Attachment = { id: string; obj: THREEType.Object3D; overlays: THREEType.ShaderMaterial[]; emitters: Emitter[] }
+  let knife: Attachment | null = null
+  let jetpack: Attachment | null = null
   const fxGroup = new THREE.Group()
   scene.add(fxGroup)
   const glowCache = new Map<string, GLTF>()
@@ -131,9 +140,10 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
   // modo 1/5 = reflexo (mapa esférico pela normal na câmera), modo 2 = textura correndo pela UV da malha; somados à cor.
   // A camada que corre só aparece onde a textura base tem alfa baixo (máscara = 1 - alfa): o passe base ignora o alfa.
   const glowFrag = /* glsl */ `
-    uniform sampler2D map; uniform sampler2D diffuse; uniform bool useMask; uniform float time; uniform int mode; uniform float speed;
+    uniform sampler2D map; uniform sampler2D diffuse; uniform bool useMask; uniform float time; uniform int mode; uniform float speed; uniform float cut;
     varying vec2 vUv; varying vec3 vN;
     void main() {
+      if (cut > 0.0 && texture2D(diffuse, vUv).a < cut) discard;
       vec2 uv = mode == 2 ? vUv + vec2(0.0, time * speed) : vN.xy * 0.5 + 0.5;
       float mask = (mode == 2 && useMask) ? 1.0 - texture2D(diffuse, vUv).a : 1.0;
       gl_FragColor = vec4(texture2D(map, uv).rgb * mask, 0.0);
@@ -164,10 +174,10 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
       vN = normalize(normalMatrix * objectNormal);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
     }`
-  const glowMaterial = (m: THREEType.Mesh, l: { url: string; mode: number }, speed: number, skinned: boolean) => {
+  const glowMaterial = (m: THREEType.Mesh, l: { url: string; mode: number }, speed: number, skinned: boolean, cut = 0) => {
     const base = m.material as THREEType.MeshStandardMaterial
     return new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex(l.url) }, diffuse: { value: base.map }, useMask: { value: !!base.map && base.userData.hasAlpha !== false }, time: { value: 0 }, mode: { value: l.mode }, speed: { value: speed || 0.1 } },
+      uniforms: { map: { value: tex(l.url) }, diffuse: { value: base.map }, useMask: { value: !!base.map && base.userData.hasAlpha !== false }, time: { value: 0 }, mode: { value: l.mode }, speed: { value: speed || 0.1 }, cut: { value: base.map ? cut : 0 } },
       vertexShader: skinned ? skinnedEnvVert : envVert, fragmentShader: glowFrag,
       transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, depthFunc: THREE.LessEqualDepth,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide,
@@ -203,34 +213,31 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
     }
   })
 
-  const clearKnife = () => {
-    knifeObj?.removeFromParent()
-    knifeObj = null
-    for (const m of overlays) m.dispose()
-    overlays.length = 0
-    for (const e of emitters) { e.geo.dispose(); e.mats.forEach((m) => m.dispose()) }
-    emitters = []
-    fxGroup.clear()
+  const removeAttachment = (at: Attachment | null) => {
+    if (!at) return
+    at.obj.removeFromParent()
+    for (const m of at.overlays) m.dispose()
+    for (const e of at.emitters) { e.geo.dispose(); e.mats.forEach((m) => m.dispose()); e.meshes.forEach((m) => m.removeFromParent()) }
   }
 
-  const loadKnife = async (k: KnifeAsset) => {
-    let gltf = glowCache.get(k.id)
-    if (!gltf) { gltf = await loader.loadAsync(BASE + k.glb); glowCache.set(k.id, gltf) }
-    clearKnife()
-    knifeId = k.id
+  // cut = 0: o alfa da textura é só máscara do brilho (armas), passe base opaco; cut > 0: alfa abaixo disso recorta (asas do jetpack)
+  const buildAttachment = async (k: KnifeAsset, cut: number): Promise<Attachment> => {
+    let gltf = glowCache.get(k.glb)
+    if (!gltf) { gltf = await loader.loadAsync(BASE + k.glb); glowCache.set(k.glb, gltf) }
     const obj = gltf.scene.clone(true)
     const pieces: THREEType.Mesh[] = []
     obj.traverse((o) => { const m = o as THREEType.Mesh; if (m.isMesh) { m.frustumCulled = false; pieces.push(m) } })
     for (const m of pieces) {
-      const mat = m.material as THREEType.MeshStandardMaterial
-      // o alfa da textura das armas é máscara de brilho, não transparência
-      mat.transparent = false; mat.alphaTest = 0; mat.depthWrite = true; mat.needsUpdate = true
+      const mat = (m.material as THREEType.MeshStandardMaterial).clone()
+      m.material = mat
+      mat.transparent = false; mat.alphaTest = cut; mat.depthWrite = true; mat.needsUpdate = true
     }
-    // brilhos: registro com nome de peça vale para ela; registro sem nome ("") vale para as peças da faca
+    const overlays: THREEType.ShaderMaterial[] = []
+    // brilhos: registro com nome de peça vale para ela; registro sem nome ("") vale para todas as peças
     for (const g of k.glows) {
       const targets = g.key === '' ? pieces : pieces.filter((m) => m.name === g.key.replace(/ /g, '_') || m.name === g.key)
       for (const m of targets) for (const l of glowLayers(g)) {
-        const mat = glowMaterial(m, l, g.f[1], false)
+        const mat = glowMaterial(m, l, g.f[1], false, cut)
         overlays.push(mat)
         const o = new THREE.Mesh(m.geometry, mat)
         o.frustumCulled = false
@@ -238,6 +245,7 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
       }
     }
     // partículas: uma instância por marcador com o mesmo nome (P02/P03 aparecem dos dois lados)
+    const emitters: Emitter[] = []
     for (const p of k.particles) for (const a of p.anchors) {
       const geo = new THREE.BufferGeometry()
       const c = p.corners.length ? p.corners : [-0.5, -0.5, 0, 0, 1, 0.5, -0.5, 0, 1, 1, 0.5, 0.5, 0, 1, 0, -0.5, -0.5, 0, 0, 1, 0.5, 0.5, 0, 1, 0, -0.5, 0.5, 0, 0, 0]
@@ -262,7 +270,7 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
       }
       emitters.push({ p, anchor: new THREE.Matrix4().fromArray(a), meshes, mats, geo })
     }
-    knifeObj = obj
+    return { id: k.id, obj, overlays, emitters }
   }
 
   // ---- quadro a quadro ----
@@ -270,21 +278,25 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
   const world = new THREE.Matrix4(), axisZ = new THREE.Vector3(0, 0, 1)
   let effectsOn = true
   const tick = (time: number) => {
-    for (const m of overlays) m.uniforms.time.value = time
     for (const m of armorOverlays) m.uniforms.time.value = time
-    if (!knifeObj) return
-    knifeObj.updateWorldMatrix(true, false)
-    const sc = new THREE.Vector3().setFromMatrixScale(knifeObj.matrixWorld)
-    const worldScale = (sc.x + sc.y + sc.z) / 3
     camera.getWorldDirection(fwd)
-    for (const e of emitters) {
+    if (knife) tickAttachment(knife, time, true)
+    if (jetpack) tickAttachment(jetpack, time, coraRoot.visible)
+  }
+  const tickAttachment = (at: Attachment, time: number, active: boolean) => {
+    for (const m of at.overlays) m.uniforms.time.value = time
+    const owner = at.obj
+    owner.updateWorldMatrix(true, false)
+    const sc = new THREE.Vector3().setFromMatrixScale(owner.matrixWorld)
+    const worldScale = (sc.x + sc.y + sc.z) / 3
+    for (const e of at.emitters) {
       const p = e.p
-      world.multiplyMatrices(knifeObj.matrixWorld, e.anchor)
+      world.multiplyMatrices(owner.matrixWorld, e.anchor)
       const anchorScale = new THREE.Vector3().setFromMatrixScale(e.anchor)
       const s0 = ((anchorScale.x + anchorScale.y + anchorScale.z) / 3) * worldScale
       for (let i = 0; i < p.num; i++) {
         const mesh = e.meshes[i], mat = e.mats[i]
-        if (!effectsOn) { mesh.visible = false; continue }
+        if (!effectsOn || !active) { mesh.visible = false; continue }
         const clock = time * p.speed + (p.live * i) / p.num
         const age = ((clock % p.live) + p.live) % p.live
         const cycle = Math.floor(clock / p.live)
@@ -394,12 +406,24 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
   }
   const apply = async (s: SceneState) => {
     try {
-      if (s.knife.id !== knifeId) await loadKnife(s.knife)
+      if (s.knife.id !== knife?.id) {
+        const next = await buildAttachment(s.knife, 0)
+        removeAttachment(knife)
+        knife = next
+      }
+      if (s.jetpack !== (jetpack?.id ?? '')) {
+        const asset = data.jetpacks?.find((j) => j.id === s.jetpack)
+        const next = asset ? await buildAttachment(asset, JETPACK_CUT) : null
+        removeAttachment(jetpack)
+        jetpack = next
+        if (jetpack) spine.add(jetpack.obj)
+      }
+      jetpack?.obj.traverse((o) => { if ((o as THREEType.Mesh).isMesh && /^Wing\d+$/.test(o.name)) o.visible = s.wings })
       effectsOn = s.effects
-      for (const m of overlays) m.visible = s.effects
+      for (const at of [knife, jetpack]) if (at) for (const m of at.overlays) m.visible = s.effects
       for (const m of armorOverlays) m.visible = s.effects
       const holder = s.mode === 'cora' ? finger : fingerBind
-      if (knifeObj && knifeObj.parent !== holder) holder.add(knifeObj)
+      if (knife.obj.parent !== holder) holder.add(knife.obj)
       coraRoot.visible = s.mode === 'cora'
       coraRoot.traverse((o) => {
         const m = o as THREEType.Mesh
@@ -433,7 +457,8 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
     dispose: () => {
       renderer.setAnimationLoop(null)
       ro.disconnect(); io.disconnect(); controls.dispose()
-      clearKnife()
+      removeAttachment(knife)
+      removeAttachment(jetpack)
       for (const t of texCache.values()) t.dispose()
       scene.traverse((o) => {
         const m = o as THREEType.Mesh

@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KnifeData, SceneController, SceneMode } from './knifeScene'
 
-// Set 53 (KnightWalker [50(53)]): malhas 203 / 211 / 219 do cliente, uma por classe, com os brilhos dos .EFF.
+// Set 53: malhas 203 / 211 / 219 do cliente (Crusader / Lunatic / Storm), uma por classe, com os brilhos dos .EFF.
 const OUTFITS = [
   { id: 'armor203', label: 'Set 53 Melee' },
   { id: 'armor211', label: 'Set 53 Ranged' },
   { id: 'armor219', label: 'Set 53 Force' },
   { id: 'armor248', label: 'Armadura 248' },
   { id: 'default', label: 'Sem armadura' },
+]
+
+// Jetpacks da Cora: CLOAK_000 (normal), CLOAK_001 (Golden Ether Wing) e CLOAK_DEF1 (New Year Booster).
+const JETPACKS = [
+  { id: '', label: 'Sem jetpack' },
+  { id: 'normal', label: 'Jetpack normal' },
+  { id: 'gold', label: 'Jetpack gold' },
+  { id: 'newyear', label: 'Jetpack New Year' },
 ]
 
 /**
@@ -24,6 +32,8 @@ export function KnifeViewer({ knifeId }: { knifeId: string }) {
   const [outfit, setOutfit] = useState('armor203')
   const [clip, setClip] = useState('Parado')
   const [effects, setEffects] = useState(true)
+  const [jetpack, setJetpack] = useState('normal')
+  const [wings, setWings] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -56,8 +66,8 @@ export function KnifeViewer({ knifeId }: { knifeId: string }) {
   useEffect(() => {
     const knife = data.current?.knives.find((k) => k.id === knifeId)
     if (state !== 'ready' || !ctrl.current || !knife) return
-    void ctrl.current.update({ knife, mode, outfit, clip, effects })
-  }, [state, knifeId, mode, outfit, clip, effects])
+    void ctrl.current.update({ knife, mode, outfit, clip, effects, jetpack, wings })
+  }, [state, knifeId, mode, outfit, clip, effects, jetpack, wings])
 
   const busy = state !== 'ready'
   return (
@@ -83,6 +93,17 @@ export function KnifeViewer({ knifeId }: { knifeId: string }) {
               <button key={o.id} type="button" className={outfit === o.id ? 'is-active' : undefined} onClick={() => setOutfit(o.id)} disabled={busy}>{o.label}</button>
             ))}
           </div>
+          <div className="knife-viewer__group" role="group" aria-label="Jetpack">
+            {JETPACKS.map((j) => (
+              <button key={j.id || 'none'} type="button" className={jetpack === j.id ? 'is-active' : undefined} onClick={() => setJetpack(j.id)} disabled={busy}>{j.label}</button>
+            ))}
+          </div>
+          {jetpack && (
+            <div className="knife-viewer__group" role="group" aria-label="Asas do jetpack">
+              <button type="button" className={!wings ? 'is-active' : undefined} onClick={() => setWings(false)} disabled={busy}>Fechado (parado)</button>
+              <button type="button" className={wings ? 'is-active' : undefined} onClick={() => setWings(true)} disabled={busy}>Aberto (voando)</button>
+            </div>
+          )}
           <div className="knife-viewer__group" role="group" aria-label="Animação">
             {clips.map((c) => (
               <button key={c} type="button" className={clip === c ? 'is-active' : undefined} onClick={() => setClip(c)} disabled={busy}>{c}</button>
