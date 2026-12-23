@@ -1,14 +1,9 @@
-export type KnifeVariant = { code: string; name: string; level: number; attack: number[]; effects: string[]; skin: boolean }
-
-// Descrições lidas do cliente da Cerberus (tabela de descrições dos itens, em inglês como no jogo).
-const DESCRIPTION_BASE =
-  '[Available combination for upgrading: 48,49 Elan relic one-handed weapons, Gold knife, 50 PVP one-handed weapons]. New Year Knife will lost its magical energy at 30th of January (Knife skin will be not changed and knife will have only +1 speed effect)'
-const DESCRIPTION_SKIN =
-  'Available reverse combination for returning New Year Knife + Weapon. New Year Knife will lost its magical energy at 30th of January (Knife skin will be not changed and knife will have only +1 speed effect)'
+export type KnifeVariant = { code: string; name: string; level: number; attack: number[]; effects: string[]; description: string | null }
 
 /**
  * Tooltip de item com o visual do jogo: nome entre colchetes no topo, rótulos azuis alinhados à direita, valores brancos,
- * ícone no canto e a descrição no fim. Rótulos e textos em inglês, como o cliente mostra.
+ * ícone no canto e a descrição no fim. Rótulos e textos em inglês, como o cliente mostra; nível, ataque, efeitos e
+ * descrição vêm do Item.edf/NDItem.edf do cliente da Cerberus.
  */
 export function GameItemTooltip({ variant, icon, id }: { variant: KnifeVariant; icon: string; id?: string }) {
   const rows: [string, string, 'value' | 'green'][] = [
@@ -40,8 +35,12 @@ export function GameItemTooltip({ variant, icon, id }: { variant: KnifeVariant; 
           ))}
         </dl>
       </div>
-      <div className="game-tooltip__desc-title">[Description]</div>
-      <p className="game-tooltip__desc">{variant.skin ? DESCRIPTION_SKIN : DESCRIPTION_BASE}</p>
+      {variant.description && (
+        <>
+          <div className="game-tooltip__desc-title">[Description]</div>
+          <p className="game-tooltip__desc">{variant.description}</p>
+        </>
+      )}
     </div>
   )
 }
