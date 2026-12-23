@@ -17,16 +17,13 @@ export type Particle = {
 export type KnifeAsset = { id: string; glb: string; pieces: string[]; bounds: number[][]; glows: Glow[]; particles: Particle[] }
 export type KnifeData = { finger: number[]; knives: KnifeAsset[] }
 
-export type SceneMode = 'cora' | 'knife'
-export type SceneState = { knife: KnifeAsset; mode: SceneMode; outfit: string; clip: string; effects: boolean }
+export type SceneState = { knife: KnifeAsset; effects: boolean }
 export type SceneController = {
   update: (s: SceneState) => Promise<void>
-  clips: string[]
   dispose: () => void
 }
 
 const BASE = '/facas-ano-novo/'
-const FINGER = 'Bip01_R_Finger0'
 
 /** Passo a passo do cliente (SptEmitter): cada trecho anda (alvo - atual) / duração; zrot soma o valor do trecho. */
 function channel(keys: Key[], pick: (k: Key) => number[] | null, fallback: number[], age: number, accumulate = false): number[] {
@@ -89,23 +86,7 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
     return t
   }
 
-  const cora: GLTF = await loader.loadAsync(BASE + 'cora.glb')
-  const coraRoot = cora.scene
-  coraRoot.traverse((o) => {
-    const m = o as THREEType.Mesh
-    if (!m.isMesh) return
-    m.frustumCulled = false
-    const mat = m.material as THREEType.MeshStandardMaterial
-    if (mat.transparent) { mat.alphaTest = 0.5; mat.transparent = false }
-  })
-  scene.add(coraRoot)
-  const finger = coraRoot.getObjectByName(FINGER)
-  if (!finger) throw new Error('osso da mão não encontrado')
-  const mixer = new THREE.AnimationMixer(coraRoot)
-  let action: THREEType.AnimationAction | null = null
-  const clips = cora.animations.map((a) => a.name)
-
-  // Só a faca: o mesmo espaço do dedo, sem a personagem (matriz de amarração do dedo dentro do giro Z-up → Y-up).
+  // A faca no espaço do dedo da Cora, sem a personagem (matriz de amarração do dedo dentro do giro Z-up → Y-up).
   const knifeStage = new THREE.Group()
   knifeStage.rotation.x = -Math.PI / 2
   const fingerBind = new THREE.Group()
@@ -279,24 +260,15 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
   }
 
   // ---- enquadramento ----
-  const frame = (mode: SceneMode, k: KnifeAsset) => {
-    let center: THREEType.Vector3, radius: number
-    if (mode === 'cora') {
-      mixer.update(0)
-      coraRoot.updateMatrixWorld(true)
-      const box = new THREE.Box3().setFromObject(coraRoot, true)
-      const sph = box.getBoundingSphere(new THREE.Sphere())
-      center = sph.center; radius = sph.radius * 1.05
-    } else {
-      knifeStage.updateMatrixWorld(true)
-      const box = new THREE.Box3(new THREE.Vector3(...k.bounds[0]), new THREE.Vector3(...k.bounds[1]))
-      const sph = box.getBoundingSphere(new THREE.Sphere())
-      sph.applyMatrix4(fingerBind.matrixWorld)
-      center = sph.center; radius = sph.radius * 0.8
-    }
+  const frame = (k: KnifeAsset) => {
+    knifeStage.updateMatrixWorld(true)
+    const box = new THREE.Box3(new THREE.Vector3(...k.bounds[0]), new THREE.Vector3(...k.bounds[1]))
+    const sph = box.getBoundingSphere(new THREE.Sphere())
+    sph.applyMatrix4(fingerBind.matrixWorld)
+    const center = sph.center, radius = sph.radius * 0.8
     const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))
     controls.target.copy(center)
-    const dir = mode === 'cora' ? new THREE.Vector3(-0.55, 0.12, 1) : new THREE.Vector3(1, 0.3, 0.12)
+    const dir = new THREE.Vector3(1, 0.3, 0.12)
     camera.position.copy(center).add(dir.normalize().multiplyScalar(dist))
     camera.near = radius / 40
     camera.far = radius * 40
@@ -322,43 +294,24 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
     const dt = Math.min(clock.getDelta(), 0.1)
     if (!visible) return
     elapsed += dt
-    mixer.update(dt)
     controls.update()
     scene.updateMatrixWorld(true)
     tick(elapsed)
     renderer.render(scene, camera)
   })
 
-  let last: SceneState | null = null
+  controls.autoRotate = true
+  controls.autoRotateSpeed = 1.5
   return {
-    clips,
     update: async (s) => {
       try {
-        if (s.knife.id !== knifeId) await loadKnife(s.knife)
+        if (s.knife.id !== knifeId) {
+          await loadKnife(s.knife)
+          if (knifeObj) fingerBind.add(knifeObj)
+          frame(s.knife)
+        }
         effectsOn = s.effects
         for (const m of overlays) m.visible = s.effects
-        const holder = s.mode === 'cora' ? finger : fingerBind
-        if (knifeObj && knifeObj.parent !== holder) holder.add(knifeObj)
-        coraRoot.visible = s.mode === 'cora'
-        coraRoot.traverse((o) => {
-          const m = o as THREEType.Mesh
-          if (!m.isMesh || !m.name.includes('|')) return
-          const tag = m.name.split('|')[0]
-          m.visible = tag === 'hair' || tag === 'face' || tag === s.outfit
-        })
-        if (!last || last.clip !== s.clip) {
-          const c = cora.animations.find((a) => a.name === s.clip)
-          if (c) {
-            const next = mixer.clipAction(c)
-            next.reset().setLoop(THREE.LoopRepeat, Infinity).play()
-            if (action && action !== next) action.crossFadeTo(next, 0.2, false)
-            action = next
-          }
-        }
-        controls.autoRotate = s.mode === 'knife'
-        controls.autoRotateSpeed = 1.5
-        if (!last || last.mode !== s.mode || (s.mode === 'knife' && last.knife.id !== s.knife.id)) frame(s.mode, s.knife)
-        last = s
       } catch (e) {
         onError(e)
       }

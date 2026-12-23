@@ -74,6 +74,7 @@ function App() {
               <Route path="events" element={<EventsPage />} />
               <Route path="cw" element={<CwAttendancePage />} />
               <Route path="ano-novo" element={<NewYearPage />} />
+              <Route path="facas-ano-novo" element={<NewYearKnivesPage />} />
               <Route path="items" element={<Navigate to="/auctions?tab=items" replace />} />
               <Route path="equipment" element={<EquipmentRoute />} />
               <Route path="quests" element={<QuestsPage />} />
@@ -90,7 +91,6 @@ function App() {
               <Route element={<AdminRoute />}>
                 <Route path="onde-estava" element={<LocationHistoryPage />} />
                 <Route path="quest-wandering" element={<WanderingQuestPage />} />
-                <Route path="facas-ano-novo" element={<NewYearKnivesPage />} />
               </Route>
               {/* Administração: um item no menu, uma aba por página (cada aba mantém o próprio endereço). */}
               <Route element={<ModeratorRoute />}>
