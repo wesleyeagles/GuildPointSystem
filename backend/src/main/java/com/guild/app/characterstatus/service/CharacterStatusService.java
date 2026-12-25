@@ -92,6 +92,7 @@ public class CharacterStatusService {
         status.setFpMax(request.fpMax());
         status.setSp(request.sp());
         status.setSpMax(request.spMax());
+        if (trimToNull(request.gameClass()) != null) status.setGameClass(trimToNull(request.gameClass()));
         applyLocation(status, request, now);
         status.setObservedAt(now);
         status.setUpdatedAt(now);

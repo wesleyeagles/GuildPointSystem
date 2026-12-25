@@ -23,8 +23,18 @@ public record CharacterStatusIngestRequest(
         @Min(0) @Max(9999) Integer mapX,
         @Min(0) @Max(9999) Integer mapY,
         /** Segundos desde a ultima tecla, clique, roda do mouse ou camera girando no jogo (DLL 1.30.0+; null = nao envia). */
-        @Min(0) Integer idleSec
+        @Min(0) Integer idleSec,
+        /** Classe do personagem no cliente, ex.: "ASSASSIN" (DLL 2.2.0+; null = nao envia). */
+        @Pattern(regexp = "[A-Za-z ]{2,32}") String gameClass
 ) {
+    /** Sem {@code gameClass} (DLL antes da 2.2.0). */
+    public CharacterStatusIngestRequest(Long gid, String character, Integer level, Float expPercent,
+                                        Integer hp, Integer hpMax, Integer fp, Integer fpMax,
+                                        Integer sp, Integer spMax, String map, String region, Integer mapX, Integer mapY,
+                                        Integer idleSec) {
+        this(gid, character, level, expPercent, hp, hpMax, fp, fpMax, sp, spMax, map, region, mapX, mapY, idleSec, null);
+    }
+
     /** Sem {@code idleSec} (DLL antes da 1.30.0). */
     public CharacterStatusIngestRequest(Long gid, String character, Integer level, Float expPercent,
                                         Integer hp, Integer hpMax, Integer fp, Integer fpMax,

@@ -95,6 +95,10 @@ public class CharacterStatus {
     @Column(name = "active_at")
     private Instant activeAt;
 
+    /** Classe lida do jogo (nome do cliente, ex.: ASSASSIN). Null = DLL antes da 2.2.0. */
+    @Column(name = "game_class", length = 32)
+    private String gameClass;
+
     /** Quando o cliente observou (recebido) e quando o servidor gravou. */
     @Column(name = "observed_at", nullable = false)
     private Instant observedAt = Instant.now();

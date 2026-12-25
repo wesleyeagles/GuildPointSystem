@@ -31,6 +31,9 @@ public interface CharacterStatusRepository extends JpaRepository<CharacterStatus
     @EntityGraph(attributePaths = {"member"})
     List<CharacterStatus> findByUpdatedAtAfter(Instant since);
 
+    /** Envio mais recente deste personagem que trouxe a classe lida do jogo. */
+    Optional<CharacterStatus> findFirstByCharacterNameIgnoreCaseAndGameClassIsNotNullOrderByUpdatedAtDesc(String characterName);
+
     /** Ranking da guilda: todos os personagens, maior level/EXP primeiro. */
     @EntityGraph(attributePaths = {"member"})
     List<CharacterStatus> findAllByOrderByLevelDescExpPercentDesc();
