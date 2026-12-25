@@ -36,8 +36,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *   <li>Fogo amigo (os dois são membros, ou o outro é de guild aliada) só aparece no histórico.</li>
  *   <li>A mesma vítima de novo em menos de {@link #REPEAT} não soma outra kill; a morte sempre soma.</li>
  * </ul>
- * Killfeed (DLL 2.1.0+): o shout, que toda DLL consulta a cada 5 s, leva {@link #version()} no cabeçalho
- * {@link #VERSION_HEADER}; quando muda, a DLL pede {@link #feed}.
+ * Killfeed: a seta de marcação, que toda DLL consulta a cada 1 s (2.2.2+), e o shout, a cada 5 s (2.1.0), levam
+ * {@link #version()} no cabeçalho {@link #VERSION_HEADER}; quando muda, a DLL pede {@link #feed}.
  */
 @Service
 @RequiredArgsConstructor
