@@ -25,4 +25,10 @@ public class PvpController {
                         @RequestParam(defaultValue = "today") String period) {
         return service.board(character, period);
     }
+
+    /** Killfeed: as kills do último minuto; a DLL pede quando a versão no cabeçalho do shout muda. */
+    @GetMapping(value = "/feed", produces = "text/plain;charset=UTF-8")
+    public String feed(@RequestParam(required = false) String character) {
+        return service.feed(character);
+    }
 }

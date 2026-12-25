@@ -40,6 +40,7 @@ public class ShoutController {
     private final com.guild.app.marquee.MarqueeService marquee;
     private final com.guild.app.gamead.GameAdService gameAds;
     private final com.guild.app.newyear.NewYearService newYear;
+    private final com.guild.app.pvp.service.PvpService pvp;
 
     /**
      * "id&lt;TAB&gt;autor&lt;TAB&gt;mensagem"; 204 = nenhum shout ativo para este personagem. Toda DLL no mundo
@@ -61,6 +62,8 @@ public class ShoutController {
         headers.set(com.guild.app.marquee.MarqueeService.VERSION_HEADER, Long.toString(marquee.version()));
         // AD no jogo: a DLL 1.94.0+ pede o AD só quando esta versão muda (0 = nada tocando).
         headers.set(com.guild.app.gamead.GameAdService.VERSION_HEADER, Long.toString(gameAds.version()));
+        // Killfeed: a DLL 2.1.0+ pede as kills recentes só quando esta versão muda.
+        headers.set(com.guild.app.pvp.service.PvpService.VERSION_HEADER, Long.toString(pvp.version()));
         if (character != null && !character.isBlank()) headers.set(GameLanguage.HEADER, language.code(character));
         // Kbase dos PBs: este membro le a pagina do PC dele e manda (DLL 1.86.0+; as antigas ignoram).
         if (pbStatus.claimRelay(character, true)) headers.set(com.guild.app.pbstatus.PbStatusService.RELAY_HEADER, "1");

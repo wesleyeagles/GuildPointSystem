@@ -11,8 +11,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -21,6 +25,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Kills e mortes dos nossos membros em PvP. Cada DLL manda só o que é do próprio personagem: "matei" (K) ou
@@ -31,6 +36,8 @@ import java.util.Optional;
  *   <li>Fogo amigo (os dois são membros, ou o outro é de guild aliada) só aparece no histórico.</li>
  *   <li>A mesma vítima de novo em menos de {@link #REPEAT} não soma outra kill; a morte sempre soma.</li>
  * </ul>
+ * Killfeed (DLL 2.1.0+): o shout, que toda DLL consulta a cada 5 s, leva {@link #version()} no cabeçalho
+ * {@link #VERSION_HEADER}; quando muda, a DLL pede {@link #feed}.
  */
 @Service
 @RequiredArgsConstructor
@@ -39,29 +46,42 @@ public class PvpService {
     /** Envio atrasado (sem internet) mais velho que isso não entra. */
     public static final Duration MAX_AGE = Duration.ofMinutes(30);
     public static final int MAX_LINES = 40, MAX_ROWS = 100;
+    public static final String VERSION_HEADER = "X-Cerberus-Pvp";
+    /** O killfeed só leva kills recentes, no máximo tantas por vez. */
+    public static final Duration FEED_AGE = Duration.ofSeconds(60);
+    public static final int FEED_ROWS = 20;
     private static final ZoneId BRT = ZoneId.of("America/Sao_Paulo");
 
     private final JdbcTemplate jdbc;
     private final MemberRepository members;
     private final EnemyRadarService radar;
     private Clock clock = Clock.systemUTC();
+    /** Muda a cada linha nova ou completada; 0 = nada desde que o backend subiu. */
+    private final AtomicLong version = new AtomicLong();
 
     /** Testes: relógio fixo. */
     public void useClock(Clock value) { clock = value; }
 
     /** {@code kill}: o personagem matou {@code other}; senão, morreu para {@code other} (null = desconhecido). */
-    record Report(boolean kill, long ageSeconds, String other, String otherGuild, String ownGuild, String map) {}
+    record Report(boolean kill, long ageSeconds, String other, String otherGuild, String ownGuild, String map,
+                  Integer ownRace, Integer otherRace) {}
 
-    /** "K|D TAB segundos atrás TAB outro TAB guild do outro TAB minha guild TAB mapa"; vazio se a linha não presta. */
+    /** "K|D TAB segundos atrás TAB outro TAB guild do outro TAB minha guild TAB mapa" e, na DLL 2.1.0+,
+     *  "TAB minha raça TAB raça do outro" (0 = não sabe); vazio se a linha não presta. */
     static Optional<Report> parse(String line) {
         String[] f = line.replace("\r", "").split("\t", -1);
-        if (f.length != 6 || !(f[0].equals("K") || f[0].equals("D")) || !f[1].matches("\\d{1,6}")) return Optional.empty();
+        if (f.length != 6 && f.length != 8 || !(f[0].equals("K") || f[0].equals("D")) || !f[1].matches("\\d{1,6}")) return Optional.empty();
         long age = Long.parseLong(f[1]);
         boolean kill = f[0].equals("K");
         if (age > MAX_AGE.toSeconds() || !name(f[2], 32) || !name(f[3], 16) || !name(f[4], 16) || !name(f[5], 64))
             return Optional.empty();
         if (kill && f[2].isBlank()) return Optional.empty();
-        return Optional.of(new Report(kill, age, blank(f[2]), blank(f[3]), blank(f[4]), blank(f[5])));
+        return Optional.of(new Report(kill, age, blank(f[2]), blank(f[3]), blank(f[4]), blank(f[5]),
+            f.length == 8 ? race(f[6]) : null, f.length == 8 ? race(f[7]) : null));
+    }
+
+    private static Integer race(String s) {
+        return switch (s) { case "1", "2", "4" -> Integer.valueOf(s); default -> null; };
     }
 
     private static boolean name(String s, int max) {
@@ -101,6 +121,7 @@ public class PvpService {
         Member other = member(r.other()).orElse(null);
         String killer = r.kill() ? own : r.other(), victim = r.kill() ? r.other() : own;
         String killerGuild = r.kill() ? r.ownGuild() : r.otherGuild(), victimGuild = r.kill() ? r.otherGuild() : r.ownGuild();
+        Integer killerRace = r.kill() ? r.ownRace() : r.otherRace(), victimRace = r.kill() ? r.otherRace() : r.ownRace();
         Long killerId = r.kill() ? me.getId() : other == null ? null : other.getId();
         Long victimId = !r.kill() ? me.getId() : other == null ? null : other.getId();
         // As duas pontas chegam quase juntas: uma por vez por vítima.
@@ -122,15 +143,55 @@ public class PvpService {
             killerId, victim, Timestamp.from(at.minus(REPEAT)), Timestamp.from(at.plus(REPEAT))));
         if (!same.isEmpty()) {
             // A vítima não soube quem matou; agora a outra ponta disse.
-            jdbc.update("UPDATE pvp_kill SET killer_member_id=?,killer_name=?,killer_guild=?,friendly=?,kill_counts=? WHERE id=?",
-                killerId, killer, killerGuild, friendly, counts, same.get(0).id());
+            jdbc.update("UPDATE pvp_kill SET killer_member_id=?,killer_name=?,killer_guild=?,killer_race=?,friendly=?,kill_counts=? WHERE id=?",
+                killerId, killer, killerGuild, killerRace, friendly, counts, same.get(0).id());
+            changed();
             return false;
         }
         jdbc.update("""
             INSERT INTO pvp_kill(killer_member_id,killer_name,killer_guild,victim_member_id,victim_name,victim_guild,
-                                 map_name,friendly,kill_counts,occurred_at) VALUES(?,?,?,?,?,?,?,?,?,?)""",
-            killerId, killer, killerGuild, victimId, victim, victimGuild, r.map(), friendly, counts, Timestamp.from(at));
+                                 map_name,friendly,kill_counts,occurred_at,killer_race,victim_race) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            killerId, killer, killerGuild, victimId, victim, victimGuild, r.map(), friendly, counts, Timestamp.from(at),
+            killerRace, victimRace);
+        changed();
         return true;
+    }
+
+    /** Só depois do commit: antes, a DLL que visse a versão nova não acharia a linha. */
+    private void changed() {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) { version.incrementAndGet(); return; }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { version.incrementAndGet(); }
+        });
+    }
+
+    /** Versão para o cabeçalho do shout. */
+    public long version() { return version.get(); }
+
+    /**
+     * Kills dos últimos {@link #FEED_AGE}, da mais velha para a mais nova, separadas por TAB:
+     * "id segundos atrás matador raça vítima raça mapa marcas" (raça 0 = desconhecida; marcas como no histórico).
+     * Matador desconhecido fica de fora; se a outra ponta completar a linha, ela entra.
+     */
+    @Transactional(readOnly = true)
+    public String feed(String character) {
+        reporter(character);
+        Instant now = clock.instant();
+        StringBuilder out = new StringBuilder();
+        jdbc.query("""
+            SELECT * FROM (SELECT * FROM pvp_kill WHERE killer_name IS NOT NULL AND occurred_at>=?
+                           ORDER BY occurred_at DESC, id DESC LIMIT ?) x ORDER BY occurred_at, id""", rs -> {
+            long age = Math.max(0, Duration.between(rs.getTimestamp("occurred_at").toInstant(), now).toSeconds());
+            row(out, Long.toString(rs.getLong("id")), age, rs.getString("killer_name"), rs.getInt("killer_race"),
+                rs.getString("victim_name"), rs.getInt("victim_race"), rs.getString("map_name"), flags(rs));
+        }, Timestamp.from(now.minus(FEED_AGE)), FEED_ROWS);
+        return out.toString();
+    }
+
+    /** 1 matador nosso, 2 vítima nossa, 4 fogo amigo. */
+    private static int flags(ResultSet rs) throws SQLException {
+        return (rs.getObject("killer_member_id") != null ? 1 : 0) + (rs.getObject("victim_member_id") != null ? 2 : 0)
+            + (rs.getBoolean("friendly") ? 4 : 0);
     }
 
     private record Span(Instant from, Instant to) {}
@@ -192,11 +253,9 @@ public class PvpService {
         }, from, to, from, to);
         jdbc.query("""
             SELECT * FROM pvp_kill WHERE occurred_at>=? AND occurred_at<? ORDER BY occurred_at DESC, id DESC LIMIT\s""" + MAX_ROWS, rs -> {
-            int flags = (rs.getObject("killer_member_id") != null ? 1 : 0) + (rs.getObject("victim_member_id") != null ? 2 : 0)
-                + (rs.getBoolean("friendly") ? 4 : 0);
             row(out, "H", rs.getTimestamp("occurred_at").toInstant().getEpochSecond(), rs.getString("killer_name"),
                 rs.getString("killer_guild"), rs.getString("victim_name"), rs.getString("victim_guild"),
-                rs.getString("map_name"), flags);
+                rs.getString("map_name"), flags(rs));
         }, from, to);
         return out.toString();
     }

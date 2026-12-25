@@ -142,7 +142,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/loot/game").permitAll()
                         // Kills e mortes em PvP e a janela do ranking pela DLL: so aceita personagem de membro aprovado.
                         .requestMatchers(HttpMethod.POST, "/api/pvp/game").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/pvp/game").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/pvp/game", "/api/pvp/game/feed").permitAll()
                         // Inventário (5 bolsas) pela DLL: so aceita personagem de membro aprovado.
                         .requestMatchers(HttpMethod.POST, "/api/inventory/game").permitAll()
                         // Rifts no mapa pela DLL (avisos do chat + lista): so aceita personagem de membro aprovado.

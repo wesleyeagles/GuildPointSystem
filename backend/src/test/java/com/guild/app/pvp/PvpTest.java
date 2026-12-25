@@ -125,6 +125,37 @@ class PvpTest {
         assertEquals(1, rows("K", "cw").size());
     }
 
+    @Test void killfeedHasRecentKillsWithRaceAndMap() throws Exception {
+        service.ingest(a, line("K", 7, "Judas", "Betrayed").replace("\n", "\t2\t4\n"));
+        service.ingest(b, line("D", 2, "", "").replace("\n", "\t2\t0\n"));     // matador desconhecido: fora do feed
+        service.ingest(b, line("K", 0, "Old", "Betrayed"));                     // DLL 2.0.0, sem a raça
+        List<String> feed = service.feed(a).lines().map(l -> l.substring(l.indexOf('\t') + 1)).toList();
+        assertEquals(List.of("7\t" + a + "\t2\tJudas\t4\tCrag Mind Field\t1",
+            "0\t" + b + "\t0\tOld\t0\tCrag Mind Field\t1"), feed);
+        // A outra ponta completa a linha: agora entra, com a raça.
+        service.ingest(a, line("K", 2, b, "Ours").replace("\n", "\t2\t2\n"));
+        assertTrue(service.feed(a).contains("\t2\t" + a + "\t2\t" + b + "\t2\tCrag Mind Field\t7\n"));
+        at(NOW.plusSeconds(90));
+        assertEquals("", service.feed(a));
+        mvc.perform(get("/api/pvp/game/feed").param("character", a)).andExpect(status().isOk());
+        mvc.perform(get("/api/pvp/game/feed").param("character", "nobodyhere")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/shout/game").param("character", a)).andExpect(header().exists(PvpService.VERSION_HEADER));
+    }
+
+    @Test @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void versionMovesOnlyWithSomethingNew() {
+        long before = service.version();
+        try {
+            service.ingest(a, line("K", 0, "Judas", "Betrayed"));
+            assertEquals(before + 1, service.version());
+            service.ingest(a, line("K", 1, "Judas", "Betrayed"));  // reenvio
+            assertEquals(before + 1, service.version());
+        } finally {  // sem a transação do teste, limpa na mão
+            jdbc.update("DELETE FROM pvp_kill");
+            jdbc.update("DELETE FROM member WHERE nickname IN (?,?)", a, b);
+        }
+    }
+
     @Test void refusesStrangersAndBadLines() throws Exception {
         mvc.perform(post("/api/pvp/game").param("character", "nobodyhere").content(line("K", 0, "X", "")))
             .andExpect(status().isForbidden());
