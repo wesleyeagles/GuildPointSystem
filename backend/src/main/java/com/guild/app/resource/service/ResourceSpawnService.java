@@ -108,7 +108,8 @@ public class ResourceSpawnService {
      * </ul>
      * Resposta: {@code A 0} para quem não está na lista (só envia, não vê nada). Para quem está: {@code A 1},
      * {@code N ultimoId} e uma linha {@code R id x z grau epochSegundos nome} por ponto do mapa com id maior que
-     * {@code since} (grau 0 = desconhecido). Com since=0 vai a lista inteira para o jogo.
+     * {@code since}, somente para recursos com grau definido. Desconhecidos continuam sendo coletados,
+     * mas não são desenhados no jogo. Com since=0 vai a lista inteira para o jogo.
      * 403 personagem que não é de membro aprovado; 400 mapa que não é de recurso ou pedido grande demais.
      */
     @Transactional
@@ -319,7 +320,7 @@ public class ResourceSpawnService {
         Long max = jdbc.queryForObject("SELECT coalesce(max(id),0) FROM resource_spawn WHERE map_code=?", Long.class, map);
         long last = max == null ? 0 : max;
         String select = "SELECT s.id,s.x,s.z,coalesce(m.tier,0) AS tier,s.found_at,s.mob_name FROM resource_spawn s "
-            + "JOIN resource_mob m ON m.name=s.mob_name WHERE s.map_code=? AND s.id>? AND s.id<=? AND coalesce(m.tier,-1)<>0 ";
+            + "JOIN resource_mob m ON m.name=s.mob_name WHERE s.map_code=? AND s.id>? AND s.id<=? AND m.tier>0 ";
         org.springframework.jdbc.core.RowMapper<Dot> row = (r, n) -> new Dot(r.getLong("id"), r.getInt("x"), r.getInt("z"),
             r.getInt("tier"), r.getTimestamp("found_at").toInstant().getEpochSecond(), r.getString("mob_name"));
         List<Dot> out = new ArrayList<>();
@@ -378,7 +379,7 @@ public class ResourceSpawnService {
             (r, n) -> new Tracker(r.getLong("id"), r.getString("nickname")));
     }
 
-    /** Todos os pontos do mapa (menos os de mobs ignorados), do mais antigo ao mais novo. */
+    /** Pontos classificados do mapa, do mais antigo ao mais novo; desconhecidos ficam só no catálogo/histórico. */
     @Transactional(readOnly = true)
     public List<SpawnView> spawns(int map, MemberPrincipal actor) {
         if (!viewer(map,member(actor))) throw new AppException("Acesso negado", HttpStatus.FORBIDDEN);
@@ -386,7 +387,7 @@ public class ResourceSpawnService {
         return jdbc.query("""
             SELECT s.id,s.mob_name,m.tier,s.x,s.z,s.found_at,s.died_at,f.nickname FROM resource_spawn s
             JOIN resource_mob m ON m.name=s.mob_name LEFT JOIN member f ON f.id=s.found_by
-            WHERE s.map_code=? AND coalesce(m.tier,-1)<>0 ORDER BY s.id""",
+            WHERE s.map_code=? AND m.tier>0 ORDER BY s.id""",
             (r, n) -> {
                 Timestamp died = r.getTimestamp("died_at");
                 return new SpawnView(r.getLong("id"), r.getString("mob_name"), (Integer) r.getObject("tier"), r.getInt("x"), r.getInt("z"),

@@ -112,21 +112,49 @@ class ResourceSpawnTest {
         verifyNoMoreInteractions(ws);
     }
 
-    @Test void leveledMobsAreRejectedAndUnknownNamesSurface() throws Exception {
+    @Test void leveledMobsAreRejectedAndUnknownNamesAreCollectedWithoutGameDots() throws Exception {
         String unknown = "Odd " + UUID.randomUUID().toString().substring(0, 6);
         ok(senderNick, 11, 0, "S\t" + serial + "\t1\t2\t[43]Turncoat Hunter\nS\t" + (serial + 1) + "\t3\t4\t" + unknown + "\n");
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM resource_mob WHERE name='[43]Turncoat Hunter'", Long.class));
         assertNull(jdbc.queryForObject("SELECT tier FROM resource_mob WHERE name=?", Integer.class, unknown));
-        assertTrue(ok(viewerNick, 11, 0, "").contains("\t3\t4\t0\t"));                 // desconhecido: grau 0 no jogo
+        assertEquals(1, spawns(unknown));
+        assertFalse(ok(viewerNick, 11, 0, "").contains(unknown));
+        assertTrue(service.spawns(11, as(adminId)).stream().noneMatch(s -> s.name().equals(unknown)));
+        assertTrue(service.overview(as(adminId)).mobs().stream().anyMatch(m -> m.name().equals(unknown) && m.tier() == null));
+        long cursor = jdbc.queryForObject("SELECT id FROM resource_spawn WHERE mob_name=?", Long.class, unknown);
+        ok(senderNick, 11, 0, "S\t" + (serial + 2) + "\t5\t6\t" + unknown + "\n");
+        assertEquals(2, spawns(unknown));
+        assertFalse(ok(viewerNick, 11, cursor, "").contains(unknown));
 
         service.setTier(unknown, 0, as(adminId));                                       // não é recurso: some
         assertFalse(ok(viewerNick, 11, 0, "").contains(unknown));
-        ok(senderNick, 11, 0, "S\t" + (serial + 2) + "\t5\t6\t" + unknown + "\n");
-        assertEquals(1, spawns(unknown));                                               // e nem grava mais
+        ok(senderNick, 11, 0, "S\t" + (serial + 3) + "\t7\t8\t" + unknown + "\n");
+        assertEquals(2, spawns(unknown));                                               // e nem grava mais
         assertTrue(service.spawns(11, as(adminId)).stream().noneMatch(s -> s.name().equals(unknown)));
 
         service.setTier(unknown, 3, as(adminId));
         assertTrue(ok(viewerNick, 11, 0, "").contains("\t3\t4\t3\t"));
+    }
+
+    @Test void hidingUnknownDotsKeepsAllThreeEtherTiersAndDoesNotChangeAccess() throws Exception {
+        String unknown = "Unknown " + UUID.randomUUID().toString().substring(0, 6);
+        String body = "S\t" + serial + "\t10\t20\tIcy Flower\n"
+            + "S\t" + (serial + 1) + "\t30\t40\tFrosty Fern\n"
+            + "S\t" + (serial + 2) + "\t50\t60\tHeart of Ice\n"
+            + "S\t" + (serial + 3) + "\t70\t80\t" + unknown + "\n";
+        assertEquals("A\t0\n", ok(senderNick, 10, 0, body));
+        assertEquals(1, spawns(unknown));
+        String reply = ok(viewerNick, 10, 0, "");
+        for (String name : List.of("Icy Flower", "Frosty Fern", "Heart of Ice")) {
+            assertTrue(reply.contains("\t" + name + "\n"), reply);
+            assertEquals(1, spawns(name));
+        }
+        assertFalse(reply.contains(unknown));
+        var visible = service.spawns(10, as(adminId));
+        assertEquals(List.of(1, 2, 3), visible.stream().map(ResourceSpawnService.SpawnView::tier).toList());
+        send(pendingNick, 10, 0, "").andExpect(status().isForbidden());
+        send(null, 10, 0, "").andExpect(status().isForbidden());
+        assertEquals("A\t0\n", ok(senderNick, 10, 0, ""));
     }
 
     @Test void towerRiftMetalGoesToTheGameAsTier4() throws Exception {
