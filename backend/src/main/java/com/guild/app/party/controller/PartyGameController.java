@@ -36,12 +36,13 @@ public class PartyGameController {
         return text(character, () -> service.cards(character));
     }
 
-    /** Uma ação; 200 = o quadro novo inteiro. O local da PT ("create") vai no corpo. */
+    /** Uma ação; 200 = o quadro novo inteiro. O local da PT ("create", "create-empty") vai no corpo; "target" = quem entra na PT vazia ("fill"). */
     @PostMapping(value = "/{action}", produces = "text/plain;charset=UTF-8")
     public ResponseEntity<String> act(@PathVariable String action, @RequestParam(required = false) String character,
-                                      @RequestParam(required = false) Long id, @RequestParam(required = false) String kind,
+                                      @RequestParam(required = false) Long id, @RequestParam(required = false) Long target,
+                                      @RequestParam(required = false) String kind,
                                       @RequestParam(required = false) String map, @RequestBody(required = false) String spot) {
-        return text(character, () -> service.act(character, action, id, kind, map, spot));
+        return text(character, () -> service.act(character, action, id, target, kind, map, spot));
     }
 
     private ResponseEntity<String> text(String character, Supplier<String> body) {

@@ -177,4 +177,36 @@ class PartyGameTest {
         jdbc.update("INSERT INTO party_lfg(member_id,kind,queue_order) VALUES(?,'BD',1)", twin);
         assertEquals(String.valueOf(twin), board(mia).only("P")[1]);
     }
+
+    @Test void onlyStaffHandlesEmptyParty() throws Exception {
+        assertEquals("0", board(mia).only("P")[4]);
+        assertEquals("1", board(admin).only("P")[4]);
+        assertEquals(403, act(mia, "create-empty", "kind", "BD", "map", "OC").status());
+        assertEquals(0, count("SELECT count(*) FROM party"));
+
+        Answer made = act(admin, "create-empty", "kind", "BD", "map", "OC");
+        assertEquals(200, made.status(), made.body());
+        assertTrue(made.lines("M").isEmpty());
+        String id = made.only("T")[1];
+        assertEquals(200, act(mia, "queue", "kind", "BD").status());
+        assertEquals(200, act(tofu, "queue", "kind", "BD").status());
+        assertEquals(403, act(mia, "fill", "id", id, "target", miaId).status());
+        assertEquals(403, act(mia, "drop-empty", "id", id).status());
+
+        Answer filled = act(admin, "fill", "id", id, "target", miaId);
+        assertEquals(200, filled.status(), filled.body());
+        assertEquals(String.valueOf(miaId), filled.only("M")[1]);
+        assertEquals("1", filled.only("M")[7]);
+        // Com gente dentro, o cargo não vale mais.
+        assertEquals(409, act(admin, "fill", "id", id, "target", tofuId).status());
+        assertEquals(409, act(admin, "drop-empty", "id", id).status());
+        assertEquals(1, count("SELECT count(*) FROM party_member"));
+
+        // Quem já está em uma PT também pode criar e apagar uma vazia.
+        assertEquals(200, act(admin, "create", "kind", "EXP", "map", "ETHER").status());
+        assertEquals(200, act(admin, "create-empty", "kind", "EXP", "map", "ELAN").status());
+        long empty = jdbc.queryForObject("SELECT id FROM party WHERE leader_id IS NULL", Long.class);
+        assertEquals(200, act(admin, "drop-empty", "id", empty).status());
+        assertEquals(2, count("SELECT count(*) FROM party"));
+    }
 }

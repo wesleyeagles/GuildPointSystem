@@ -4,6 +4,7 @@ import com.guild.app.auth.security.MemberPrincipal;
 import com.guild.app.common.enums.MemberStatus;
 import com.guild.app.common.enums.PartyKind;
 import com.guild.app.common.enums.PartyMap;
+import com.guild.app.common.enums.Role;
 import com.guild.app.common.exception.AppException;
 import com.guild.app.member.entity.Member;
 import com.guild.app.member.repository.MemberRepository;
@@ -23,7 +24,8 @@ import java.util.Optional;
 /**
  * Party do site dentro do jogo (DLL 2.10.0). As regras são as do {@link PartyService}; aqui fica só o que muda por vir
  * da DLL: o membro é achado pelo nome do personagem (sem login). Por isso as ações valem apenas para o próprio membro
- * e, na PT dele, para o líder dela: o cargo de Administrador/Líder da guild NÃO vale por aqui.
+ * e, na PT dele, para o líder dela: o cargo de Administrador/Líder da guild NÃO vale por aqui. A exceção é a PT vazia
+ * (2.10.1): Administrador/Líder cria, coloca a primeira pessoa da fila (que vira líder) e apaga enquanto não tem ninguém.
  */
 @Service
 @RequiredArgsConstructor
@@ -51,7 +53,7 @@ public class PartyGameService {
         Instant now = clock.instant();
         if (c == null || now.isBefore(c.at()) || !now.isBefore(c.at().plus(CACHE)))
             cached = c = new Cached(parties.getPublicSnapshot(), now);
-        return write(me.getId(), c.board());
+        return write(me, c.board());
     }
 
     /** Só os pedidos e convites que este membro pode responder; vazio = nenhum (a DLL consulta com a janela fechada). */
@@ -59,13 +61,16 @@ public class PartyGameService {
         return cardLines(member(character).getId());
     }
 
-    public String act(String character, String action, Long id, String kind, String map, String spot) {
+    public String act(String character, String action, Long id, Long target, String kind, String map, String spot) {
         Member me = member(character);
         MemberPrincipal actor = new MemberPrincipal(me);
         switch (action) {
             case "queue" -> parties.upsertLfg(new UpsertLfgRequest(null, kind(kind)), actor);
             case "unqueue" -> parties.leaveLfg(actor);
             case "create" -> parties.createParty(new CreatePartyRequest(map(map), spot(spot), kind(kind)), actor);
+            case "create-empty" -> { organizer(me); parties.createEmptyParty(new CreatePartyRequest(map(map), spot(spot), kind(kind)), actor); }
+            case "fill" -> parties.moveMember(empty(me, need(id)), new MovePartyMemberRequest(need(target), null), actor);
+            case "drop-empty" -> parties.disband(empty(me, need(id)), actor);
             case "join" -> parties.requestJoin(need(id), actor);
             case "accept" -> { ownCard(me, need(id)); parties.acceptPending(id, actor); }
             case "reject" -> { ownCard(me, need(id)); parties.rejectPending(id, actor); }
@@ -82,7 +87,7 @@ public class PartyGameService {
         // Depois do commit: a resposta já traz o resultado, para todos.
         PartyBoardSnapshot fresh = parties.getPublicSnapshot();
         cached = new Cached(fresh, clock.instant());
-        return write(me.getId(), fresh);
+        return write(me, fresh);
     }
 
     // ---- quem é e o que pode ----
@@ -121,6 +126,23 @@ public class PartyGameService {
         return mine.partyId();
     }
 
+    private static boolean organizes(Member me) { return me.getRole().isAtLeast(Role.ADMINISTRADOR); }
+
+    private static void organizer(Member me) {
+        if (!organizes(me)) throw new AppException("Apenas líder ou administradores podem criar PT vazia", HttpStatus.FORBIDDEN);
+    }
+
+    /** Uma PT que ainda não tem ninguém; com gente, só o líder dela mexe. */
+    private long empty(Member me, long party) {
+        organizer(me);
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM party p WHERE p.id=? AND p.leader_id IS NULL
+                              AND NOT EXISTS(SELECT 1 FROM party_member pm WHERE pm.party_id=p.id))
+                """, Boolean.class, party)))
+            throw new AppException("Esta PT não está mais vazia.", HttpStatus.CONFLICT);
+        return party;
+    }
+
     /** O cartão precisa ser um dos que este membro vê: convite para ele ou pedido para a PT que lidera. */
     private void ownCard(Member me, long id) {
         if (findCards(me.getId()).stream().noneMatch(c -> c.id() == id))
@@ -156,16 +178,17 @@ public class PartyGameService {
 
     /**
      * Um registro por linha, campos separados por TAB; tempos em segundos Unix e booleanos 0/1:
-     * "P eu fila-de-Exp-aberta agora"; "T id tipo número mapa local pedi-entrada" seguida dos integrantes
+     * "P eu fila-de-Exp-aberta agora cria-PT-vazia"; "T id tipo número mapa local pedi-entrada" seguida dos integrantes
      * "M id nick classe nível desde afk líder"; "Q id tipo nick classe nível desde afk" na ordem da fila; e os cartões
      * "C id REQUEST|INVITE pt tipo mapa local nick classe nível".
      */
-    private String write(long me, PartyBoardSnapshot board) {
+    private String write(Member member, PartyBoardSnapshot board) {
+        long me = member.getId();
         List<Long> requested = jdbc.queryForList("""
             SELECT party_id FROM party_pending WHERE initiator_id=? AND kind='JOIN_REQUEST' AND status='PENDING'
             """, Long.class, me);
         StringBuilder out = new StringBuilder();
-        line(out, "P", me, bit(board.queueAccess().open()), clock.instant().getEpochSecond());
+        line(out, "P", me, bit(board.queueAccess().open()), clock.instant().getEpochSecond(), bit(organizes(member)));
         for (PartySummary t : board.parties()) {
             line(out, "T", t.id(), t.kind(), t.number(), t.map(), t.spot(), bit(requested.contains(t.id())));
             for (PartyMemberSummary m : t.members())

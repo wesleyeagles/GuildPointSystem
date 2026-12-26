@@ -117,6 +117,8 @@ Essa CW já foi pontuada. >> This CW was already scored.
 Aguarde alguns segundos antes de chamar de novo. >> Wait a few seconds before calling again.
 Aguarde o fim dos cinco minutos desta rodada. >> Wait for the five minutes of this round to end.
 Apenas o líder da PT pode fazer isso. >> Only the party leader can do this.
+Apenas líder ou administradores podem criar PT vazia >> Only the leader or administrators can create an empty party
+Esta PT não está mais vazia. >> This party is no longer empty.
 Ação inválida. >> Invalid action.
 Esta PT ainda não tem líder — arraste um membro para ela >> This party has no leader yet
 Este membro já é o líder >> This member is already the leader
