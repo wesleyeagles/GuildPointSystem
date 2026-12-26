@@ -22,7 +22,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-/** Janela PARTY da DLL 2.10.0: sem login, pelo personagem; ninguém mexe na PT dos outros, nem com nome de Admin. */
+/** Janela PARTY da DLL 2.10.0: sem login, pelo personagem; membro comum não mexe na PT dos outros; Admin mexe em todas, como no site. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -137,19 +137,51 @@ class PartyGameTest {
         assertEquals(204, cards(mia).status());
     }
 
-    /** O nome de um Administrador não dá poder nenhum sobre a PT dos outros: a DLL não tem login. */
-    @Test void adminNameHasNoPowerOverOtherParties() throws Exception {
+    /** Líder/Administrador da guild faz pelo jogo o que faz no site, em qualquer PT (2.11.0); um membro comum, nada. */
+    @Test void staffManagesEveryPartyLikeOnTheSite() throws Exception {
         act(leader, "create", "kind", "BD", "map", "ELAN");
         String party = String.valueOf(partyOf(leaderId));
         act(mia, "join", "id", party);
         String card = cards(leader).only("C")[1];
-        assertEquals(204, cards(admin).status());
-        assertEquals(404, act(admin, "accept", "id", card).status());
-        assertEquals(404, act(admin, "reject", "id", card).status());
-        for (String action : List.of("disband", "call", "discord", "leave")) assertEquals(400, act(admin, action, "id", party).status(), action);
-        for (String action : List.of("kick", "leader", "pull"))
-            assertEquals("Você não está em uma PT.", act(admin, action, "id", leaderId).body(), action);
-        assertEquals(1, count("SELECT count(*) FROM party WHERE id=?", Long.valueOf(party)));
+        assertEquals(204, cards(admin).status(), "o pedido dos outros não vira cartão na tela");
+        assertEquals(List.of(card, party, mia), List.of(board(admin).only("R")).subList(1, 4));
+        assertEquals(0, board(leader).lines("R").size());
+        assertEquals(404, act(tofu, "accept", "id", card).status());
+        for (String action : List.of("disband", "call", "discord")) assertEquals(403, act(tofu, action, "id", party).status(), action);
+        for (String action : List.of("kick", "leader")) assertEquals(403, act(tofu, action, "id", leaderId).status(), action);
+        for (String action : List.of("move", "dequeue")) assertEquals(403, act(tofu, action, "id", party, "target", leaderId).status(), action);
+        assertEquals(1, count("SELECT count(*) FROM party_member"));
+
+        assertEquals(2, act(admin, "accept", "id", card).lines("M").size());
+        assertEquals(200, act(admin, "call", "id", party).status());
+        assertEquals(200, act(admin, "leader", "id", miaId).status());
+        assertEquals(400, act(admin, "kick", "id", miaId).status(), "o líder sai só depois de passar a liderança");
+        assertEquals(1, act(admin, "kick", "id", leaderId).lines("M").size());
+        assertEquals(400, act(admin, "kick", "id", tofuId).status());
+
+        act(tofu, "create", "kind", "BD", "map", "ELAN");
+        Answer moved = act(admin, "move", "id", partyOf(tofuId), "target", miaId);
+        assertEquals(200, moved.status(), moved.body());
+        assertEquals(partyOf(tofuId), partyOf(miaId));
+        assertEquals(1, moved.lines("T").size());
+        assertEquals(0, act(admin, "disband", "id", partyOf(tofuId)).lines("T").size());
+        assertEquals(404, act(admin, "disband", "id", 999999999).status());
+    }
+
+    @Test void staffPutsMembersInTheQueueByNick() throws Exception {
+        assertEquals(403, send(post("/api/party-game/enqueue").param("character", mia).param("kind", "BD").contentType("text/plain;charset=UTF-8").content(tofu)).status());
+        assertEquals(200, enqueue(tofu.toUpperCase()).status());
+        assertEquals(400, enqueue(tofu).status());
+        assertEquals(200, enqueue(mia.substring(0, mia.length() - 2)).status());
+        assertEquals(404, enqueue("NinguemComEsteNick").status());
+        assertEquals(404, enqueue(pending).status(), "conta pendente não entra");
+        assertEquals(400, enqueue(" ").status());
+        member("Dup" + leader + "A", "MEMBRO", "APROVADO"); member("Dup" + leader + "B", "MEMBRO", "APROVADO");
+        assertEquals(409, enqueue("Dup" + leader).status());
+        assertEquals(1, act(admin, "dequeue", "id", tofuId).lines("Q").size());
+    }
+    Answer enqueue(String nick) throws Exception {
+        return send(post("/api/party-game/enqueue").param("character", admin).param("kind", "BD").contentType("text/plain;charset=UTF-8").content(nick));
     }
 
     @Test void callReachesTheLeadersDll() throws Exception {
@@ -197,13 +229,11 @@ class PartyGameTest {
         assertEquals(200, filled.status(), filled.body());
         assertEquals(String.valueOf(miaId), filled.only("M")[1]);
         assertEquals("1", filled.only("M")[7]);
-        // Com gente dentro, o cargo só coloca mais gente da fila (2.10.2).
+        // Com gente dentro, continua pondo gente da fila (2.10.2).
         assertEquals(403, act(leader, "fill", "id", id, "target", tofuId).status());
         assertEquals(400, act(admin, "fill", "id", id, "target", leaderId).status(), "fora da fila");
         assertEquals(200, act(admin, "fill", "id", id, "target", tofuId).status());
         assertEquals(409, act(admin, "drop-empty", "id", id).status());
-        assertEquals(400, act(admin, "kick", "id", tofuId).status());
-        assertEquals(400, act(admin, "leader", "id", tofuId).status());
         assertEquals(2, count("SELECT count(*) FROM party_member"));
 
         // Quem já está em uma PT também pode criar e apagar uma vazia.

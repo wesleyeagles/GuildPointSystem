@@ -36,7 +36,7 @@ public class PartyGameController {
         return text(character, () -> service.cards(character));
     }
 
-    /** Uma ação; 200 = o quadro novo inteiro. O local da PT ("create", "create-empty") vai no corpo; "target" = quem da fila entra na PT ("fill"). */
+    /** Uma ação; 200 = o quadro novo inteiro. O local da PT ("create", "create-empty") vai no corpo; "target" = quem entra na PT ("fill", "move"); o corpo de "enqueue" é o nick. */
     @PostMapping(value = "/{action}", produces = "text/plain;charset=UTF-8")
     public ResponseEntity<String> act(@PathVariable String action, @RequestParam(required = false) String character,
                                       @RequestParam(required = false) Long id, @RequestParam(required = false) Long target,

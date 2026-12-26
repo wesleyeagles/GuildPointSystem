@@ -120,6 +120,10 @@ Apenas o líder da PT pode fazer isso. >> Only the party leader can do this.
 Apenas líder ou administradores podem criar PT vazia >> Only the leader or administrators can create an empty party
 Esta PT não está mais vazia. >> This party is no longer empty.
 Ação inválida. >> Invalid action.
+Apenas administradores podem adicionar membros à lista de espera >> Only administrators can add members to the queue
+Apenas administradores podem remover membros da lista de espera >> Only administrators can remove members from the queue
+Digite o nick do membro. >> Type the member's nick.
+Mais de um membro começa assim. Digite o nick inteiro. >> More than one member starts with that. Type the full nick.
 Esta PT ainda não tem líder — arraste um membro para ela >> This party has no leader yet
 Sem permissão para adicionar membros nesta PT >> You cannot add members to this party
 Este membro já é o líder >> This member is already the leader
