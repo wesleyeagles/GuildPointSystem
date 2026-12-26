@@ -20,6 +20,15 @@ const JETPACKS = [
   { id: 'newyear', label: 'Jetpack New Year' },
 ]
 
+// New Year Hat da Cora: o modelo muda com o nível do item (8000D9 / 8000F1 / 8000F2 / 8000FF). Só o de nível 1–2 tem partículas.
+const HATS = [
+  { id: '', label: 'Sem chapéu' },
+  { id: 'hat045X', label: 'New Year Hat nv. 1–2' },
+  { id: 'hat047X', label: 'nv. 3–4' },
+  { id: 'hat048X', label: 'nv. 5' },
+  { id: 'hat0487', label: '6GR' },
+]
+
 /**
  * Faca em 3D: na mão da Cora (animações de faca do cliente) ou sozinha girando. O three.js e os modelos só são
  * baixados quando esta página abre.
@@ -36,6 +45,7 @@ export function KnifeViewer({ knifeId }: { knifeId: string }) {
   const [effects, setEffects] = useState(true)
   const [jetpack, setJetpack] = useState('normal')
   const [wings, setWings] = useState(false)
+  const [hat, setHat] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -68,8 +78,8 @@ export function KnifeViewer({ knifeId }: { knifeId: string }) {
   useEffect(() => {
     const knife = data.current?.knives.find((k) => k.id === knifeId)
     if (state !== 'ready' || !ctrl.current || !knife) return
-    void ctrl.current.update({ knife, mode, outfit, clip, effects, jetpack, wings })
-  }, [state, knifeId, mode, outfit, clip, effects, jetpack, wings])
+    void ctrl.current.update({ knife, mode, outfit, clip, effects, jetpack, wings, hat })
+  }, [state, knifeId, mode, outfit, clip, effects, jetpack, wings, hat])
 
   const busy = state !== 'ready'
   return (
@@ -93,6 +103,11 @@ export function KnifeViewer({ knifeId }: { knifeId: string }) {
           <div className="knife-viewer__group" role="group" aria-label="Roupa da Cora">
             {OUTFITS.map((o) => (
               <button key={o.id} type="button" className={outfit === o.id ? 'is-active' : undefined} onClick={() => setOutfit(o.id)} disabled={busy}>{o.label}</button>
+            ))}
+          </div>
+          <div className="knife-viewer__group" role="group" aria-label="Chapéu">
+            {HATS.map((h) => (
+              <button key={h.id || 'none'} type="button" className={hat === h.id ? 'is-active' : undefined} onClick={() => setHat(h.id)} disabled={busy}>{h.label}</button>
             ))}
           </div>
           <div className="knife-viewer__group" role="group" aria-label="Jetpack">

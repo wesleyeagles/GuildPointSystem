@@ -16,15 +16,19 @@ export type Particle = {
 }
 export type KnifeAsset = { id: string; glb: string; pieces: string[]; bounds: number[][]; glows: Glow[]; particles: Particle[] }
 /** armorGlows: brilhos dos .EFF das armaduras da Cora, por roupa ("armor203") e peça ("U0"; "U*" = toda a parte de cima). */
-/** jetpacks: Cloak da Cora (normal / gold / newyear), peças no espaço do osso "Bip01 Spine1". */
-export type KnifeData = { finger: number[]; knives: KnifeAsset[]; armorGlows?: Record<string, Glow[]>; jetpacks?: KnifeAsset[] }
+/**
+ * jetpacks: Cloak da Cora (normal / gold / newyear), peças no espaço do osso "Bip01 Spine1".
+ * hats: New Year Hat (HELMET_045X/047X/048X/0487), no espaço do osso "Bip01 Head".
+ */
+export type KnifeData = { finger: number[]; knives: KnifeAsset[]; armorGlows?: Record<string, Glow[]>; jetpacks?: KnifeAsset[]; hats?: KnifeAsset[] }
 
 export type SceneMode = 'cora' | 'knife'
 /**
  * jetpack: id do jetpack nas costas da Cora ('' = sem jetpack). wings: asas abertas (voando). Parado, o jogo deixa as
  * asas fechadas: no CLOAK_*_DEFAULT.ANI os ossos "BONE Cloak Wing*" vão a escala 0; no _USE.ANI crescem até 1.
  */
-export type SceneState = { knife: KnifeAsset; mode: SceneMode; outfit: string; clip: string; effects: boolean; jetpack: string; wings: boolean }
+/** hat: id do chapéu ("" = sem chapéu); o cabelo da Cora continua por baixo, como no jogo. */
+export type SceneState = { knife: KnifeAsset; mode: SceneMode; outfit: string; clip: string; effects: boolean; jetpack: string; wings: boolean; hat: string }
 export type SceneController = {
   update: (s: SceneState) => Promise<void>
   clips: string[]
@@ -34,6 +38,7 @@ export type SceneController = {
 const BASE = '/facas-ano-novo/'
 const FINGER = 'Bip01_R_Finger0'
 const SPINE = 'Bip01_Spine1'
+const HEAD = 'Bip01_Head'
 /** Jetpack: alfa 0 recorta as asas; alfa baixo (painéis do New Year) continua sólido e vira máscara do brilho. */
 const JETPACK_CUT = 0.05
 
@@ -110,7 +115,8 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
   scene.add(coraRoot)
   const finger = coraRoot.getObjectByName(FINGER)
   const spine = coraRoot.getObjectByName(SPINE)
-  if (!finger || !spine) throw new Error('osso da mão não encontrado')
+  const head = coraRoot.getObjectByName(HEAD)
+  if (!finger || !spine || !head) throw new Error('osso da mão não encontrado')
   const mixer = new THREE.AnimationMixer(coraRoot)
   let action: THREEType.AnimationAction | null = null
   const clips = cora.animations.map((a) => a.name)
@@ -130,6 +136,7 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
   type Attachment = { id: string; obj: THREEType.Object3D; overlays: THREEType.ShaderMaterial[]; emitters: Emitter[] }
   let knife: Attachment | null = null
   let jetpack: Attachment | null = null
+  let hat: Attachment | null = null
   const fxGroup = new THREE.Group()
   scene.add(fxGroup)
   const glowCache = new Map<string, GLTF>()
@@ -282,6 +289,7 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
     camera.getWorldDirection(fwd)
     if (knife) tickAttachment(knife, time, true)
     if (jetpack) tickAttachment(jetpack, time, coraRoot.visible)
+    if (hat) tickAttachment(hat, time, coraRoot.visible)
   }
   const tickAttachment = (at: Attachment, time: number, active: boolean) => {
     for (const m of at.overlays) m.uniforms.time.value = time
@@ -415,12 +423,20 @@ export async function createKnifeScene(el: HTMLElement, data: KnifeData, onError
         const asset = data.jetpacks?.find((j) => j.id === s.jetpack)
         const next = asset ? await buildAttachment(asset, JETPACK_CUT) : null
         removeAttachment(jetpack)
+      removeAttachment(hat)
         jetpack = next
         if (jetpack) spine.add(jetpack.obj)
       }
+      if (s.hat !== (hat?.id ?? '')) {
+        const asset = data.hats?.find((h) => h.id === s.hat)
+        const next = asset ? await buildAttachment(asset, 0) : null
+        removeAttachment(hat)
+        hat = next
+        if (hat) head.add(hat.obj)
+      }
       jetpack?.obj.traverse((o) => { if ((o as THREEType.Mesh).isMesh && /^Wing\d+$/.test(o.name)) o.visible = s.wings })
       effectsOn = s.effects
-      for (const at of [knife, jetpack]) if (at) for (const m of at.overlays) m.visible = s.effects
+      for (const at of [knife, jetpack, hat]) if (at) for (const m of at.overlays) m.visible = s.effects
       for (const m of armorOverlays) m.visible = s.effects
       const holder = s.mode === 'cora' ? finger : fingerBind
       if (knife.obj.parent !== holder) holder.add(knife.obj)
