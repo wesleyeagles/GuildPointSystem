@@ -132,6 +132,9 @@ public class SecurityConfig {
                         // Check de "Pronto?" da PT pela DLL: o lider (membro aprovado) inicia, a PT responde.
                         .requestMatchers(HttpMethod.GET, "/api/ready-check/game").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/ready-check/game/start", "/api/ready-check/game/*/answer").permitAll()
+                        // Janela PARTY da DLL (2.10.0): so o proprio membro e o lider da propria PT (PartyGameService).
+                        .requestMatchers(HttpMethod.GET, "/api/party-game", "/api/party-game/cards").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/party-game/*").permitAll()
                         // Classe dos integrantes da PT pela DLL: so responde a personagem de membro aprovado.
                         .requestMatchers(HttpMethod.GET, "/api/party-class/game").permitAll()
                         // Pecas vestidas: cada DLL manda as suas e le as de outro membro (janela "Equipamentos").

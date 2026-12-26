@@ -112,3 +112,37 @@ Sinal de conclusão não validado. >> Completion signal not validated.
 Nenhum membro com esse nome de personagem >> No member with this character name
 CW inválida >> Invalid CW
 Essa CW já foi pontuada. >> This CW was already scored.
+
+# ─── Party no jogo ───
+Aguarde alguns segundos antes de chamar de novo. >> Wait a few seconds before calling again.
+Aguarde o fim dos cinco minutos desta rodada. >> Wait for the five minutes of this round to end.
+Apenas o líder da PT pode fazer isso. >> Only the party leader can do this.
+Ação inválida. >> Invalid action.
+Esta PT ainda não tem líder — arraste um membro para ela >> This party has no leader yet
+Este membro já é o líder >> This member is already the leader
+Este pedido não existe mais. >> This request no longer exists.
+Fila fechada. As entradas são permitidas das 18h às 06h (Brasília), ou quando um administrador abrir a fila. >> Queue closed. It opens from 18:00 to 06:00 (Brasília), or when an administrator opens it.
+Já existe um chamado aguardando o jogo do líder. >> There is already an invite waiting for the leader's game.
+Membro já está em uma PT >> Member is already in a party
+Membro não disponível >> Member not available
+Membro não está na lista de espera >> Member is not in the queue
+Membro não está nesta PT >> Member is not in this party
+Membro está na lista de espera de {0}; esta PT é de {1} >> Member is in the {0} queue; this is a {1} party
+Nenhum integrante desta PT pode ser chamado no jogo. >> No member of this party can be invited in game.
+Nenhum integrante desta PT tem Discord vinculado e cadastro ativo. >> No member of this party has a linked Discord and an active account.
+O local deve ter no máximo 60 caracteres. >> The spot can have at most 60 characters.
+O líder desta PT não tem um nick válido no jogo. >> The leader of this party has no valid in-game name.
+O membro mudou de PT. Recarregue a lista. >> The member changed party. Try again.
+O novo líder precisa estar na PT >> The new leader must be in the party
+O prazo de AFK encerrou. Aguarde a atualização da fila. >> The AFK time is over. Wait for the queue to update.
+PT cheia >> Party is full
+PT não encontrada >> Party not found
+Saia da PT antes de entrar na lista de espera >> Leave the party before joining the queue
+Solicitação já foi resolvida >> This request was already answered
+Solicitação não encontrada >> Request not found
+Transfira a liderança antes de remover o líder >> Pass the leadership before removing the leader
+Você já está em uma PT >> You are already in a party
+Você já tem um pedido pendente para esta PT >> You already asked to join this party
+Você não está em uma PT. >> You are not in a party.
+Você não está na lista de espera >> You are not in the queue
+Você não está nesta PT >> You are not in this party
