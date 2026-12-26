@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import type { KnifeData, SceneController, SceneMode } from './knifeScene'
 
 // Set 53: malhas 203 / 211 / 219 do cliente (Crusader / Lunatic / Storm), uma por classe, com os brilhos dos .EFF.
+// Set Conselho (Decem's Messenger): malha 007, a mesma nas 3 classes (800207/800307/800407/800507), sem brilho.
 const OUTFITS = [
   { id: 'armor203', label: 'Set 53 Melee' },
   { id: 'armor211', label: 'Set 53 Ranged' },
   { id: 'armor219', label: 'Set 53 Force' },
+  { id: 'armor007', label: 'Set Conselho' },
   { id: 'armor248', label: 'Armadura 248' },
   { id: 'default', label: 'Sem armadura' },
 ]
