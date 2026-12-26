@@ -102,21 +102,6 @@ export function useMemberDlls() {
   return useQuery({ queryKey: dllKeys.members, queryFn: () => apiClient<MemberDll[]>('/dll/members') })
 }
 
-/** Admin-only recent game uploads; IPs never travel on public socket topics. */
-export interface DllConnection {
-  memberId: number
-  nickname: string
-  character: string
-  ip: string
-  lastUploadAt: string
-  dllVersion: string | null
-  sameIpCharacters: number
-}
-
-export function useDllConnections() {
-  return useQuery({ queryKey: ['dll', 'connections'], queryFn: () => apiClient<DllConnection[]>('/dll/connections') })
-}
-
 export function usePublishDll() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -167,45 +152,5 @@ export function usePublishDll() {
       queryClient.invalidateQueries({ queryKey: ['dll'] })
       queryClient.invalidateQueries({ queryKey: syncAccessKeys.me })
     },
-  })
-}
-
-/** Ajustes visuais que a DLL de todos aplica (Admin -> DLL): % das setas da PT e da guild do jogo. */
-export interface DllDisplaySettings {
-  partyArrowScale: number
-  guildArrowScale: number
-  /** Distância das setas até o alvo, em % da normal (100 = centro da seta onde ficaria no tamanho normal). */
-  arrowDistance: number
-  /** Seta de marcação da guild (Ctrl+Shift+clique de Líder/Admin): tamanho em % e cor RRGGBB. */
-  markerArrowScale: number
-  markerColor: string
-  updatedBy: string | null
-  updatedAt: string | null
-}
-
-export const ARROW_SCALE_MIN = 50
-export const ARROW_SCALE_MAX = 500
-export const ARROW_DISTANCE_MIN = 0
-export const ARROW_DISTANCE_MAX = 200
-
-export function useDllDisplaySettings() {
-  return useQuery({
-    queryKey: ['dll', 'display'] as const,
-    queryFn: () => apiClient<DllDisplaySettings>('/dll/display'),
-  })
-}
-
-export function useUpdateDllDisplaySettings() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (body: {
-      partyArrowScale: number
-      guildArrowScale: number
-      arrowDistance: number
-      markerArrowScale: number
-      markerColor: string
-    }) =>
-      apiClient<DllDisplaySettings>('/dll/display', { method: 'PUT', body }),
-    onSuccess: (data) => queryClient.setQueryData(['dll', 'display'], data),
   })
 }

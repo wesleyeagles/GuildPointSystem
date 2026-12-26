@@ -153,7 +153,7 @@ public class RaidLiveService {
             int x = Integer.parseInt(f[2]), z = Integer.parseInt(f[3]);
             long serial = f.length == 5 ? Long.parseLong(f[4]) : 0;
             if (Math.abs(x) > 1_000_000 || Math.abs(z) > 1_000_000 || serial < 0 || serial > 4_000_000_000L) throw invalid();
-            return new EnemyRadarService.Seen(f[0], f[1], x, z, serial);
+            return new EnemyRadarService.Seen(f[0], f[1], x, z);
         } catch (NumberFormatException e) { throw invalid(); }
     }
     private static boolean gameName(String text) {

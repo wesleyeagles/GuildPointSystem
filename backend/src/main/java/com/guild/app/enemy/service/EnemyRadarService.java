@@ -1,7 +1,6 @@
 package com.guild.app.enemy.service;
 
 import com.guild.app.auth.security.MemberPrincipal;
-import com.guild.app.characterstatus.repository.CharacterStatusRepository;
 import com.guild.app.common.enums.AuditLogType;
 import com.guild.app.common.enums.MemberStatus;
 import com.guild.app.common.enums.Role;
@@ -36,46 +35,35 @@ public class EnemyRadarService {
     public static final int MAX_PER_REPORT = 100;
     /** Ponto vermelho no mapa do jogo: visto há no máximo isso. */
     public static final Duration GAME_FRESH = Duration.ofSeconds(15);
-    /** Lista "vistos agora" do site: some depois disso. */
+    /** Mapa Geral da DLL: o inimigo some depois disso. */
     public static final Duration SITE_KEEP = Duration.ofMinutes(10);
-    /** Seta automática: inimigo visto há no máximo isso (depois disso saiu da visão de todos e a seta pula). */
-    public static final Duration AUTO_FRESH = Duration.ofSeconds(8);
-    /** Seta automática: inimigo que morreu não volta a ser escolhido por esse tempo (ele fica caído no chão). */
-    public static final Duration DEAD_SKIP = Duration.ofSeconds(90);
     private static final Pattern NAME = Pattern.compile("[\\x21-\\x7e]{1,16}");
 
     private final JdbcTemplate jdbc;
     private final MemberRepository members;
-    private final CharacterStatusRepository statuses;
     private final AuditLogService audit;
     Clock clock = Clock.systemUTC();
 
-    public EnemyRadarService(JdbcTemplate jdbc, MemberRepository members, CharacterStatusRepository statuses,
-                             AuditLogService audit) {
+    public EnemyRadarService(JdbcTemplate jdbc, MemberRepository members, AuditLogService audit) {
         this.jdbc = jdbc;
         this.members = members;
-        this.statuses = statuses;
         this.audit = audit;
     }
 
     /** Posição como o mapa do jogo usa: índice do mapa e X/Z no mundo. */
     public record Spot(int map, int x, int z) {}
     /**
-     * Um inimigo que a DLL viu: nick e guild como o jogo escreve, X/Z no mundo (o mapa é o de quem viu) e o serial
-     * do jogador no servidor do jogo (igual em todos os clientes; 0 = DLL antiga, sem seta automática).
+     * Um inimigo que a DLL viu: nick e guild como o jogo escreve, X/Z no mundo (o mapa é o de quem viu).
      */
-    public record Seen(String nick, String guild, int x, int z, long serial) {}
-    private record Sighting(String nick, String guild, Spot spot, Instant at, long reporterId, String reporter,
-                            long serial, Spot from) {}
+    public record Seen(String nick, String guild, int x, int z) {}
+    private record Sighting(String nick, String guild, Spot spot, Instant at, String reporter) {}
 
     /** ally = guild nossa (barra de HP em cima, DLL fx=7); senão, inimiga do radar. */
     public record EnemyGuild(long id, String name, Instant createdAt, boolean ally) {}
-    /** Para o site: onde = mapa/região de quem viu (último envio de local da DLL dele). */
-    public record SightingView(String nick, String guild, String map, String region, String seenBy, long ageSeconds) {}
     /** Inimigo em destaque: ícone em cima do ponto dele no Mapa Geral e no mapa do jogo (1 coroa, 2 caveira, 3 estrela, 4 X). */
     public record Highlight(long id, String nick, int icon, Instant createdAt) {}
     public record NewHighlight(String nick, Integer icon) {}
-    public record View(boolean canConfigure, boolean gamePointsEnabled, List<EnemyGuild> guilds, List<SightingView> sightings, List<Highlight> highlights) {}
+    public record View(boolean canConfigure, boolean gamePointsEnabled, List<EnemyGuild> guilds, List<Highlight> highlights) {}
     /** Inimigos em destaque, no máximo. */
     public static final int MAX_HIGHLIGHTS = 50;
     public record NewGuild(String name, boolean ally) {
@@ -86,9 +74,6 @@ public class EnemyRadarService {
     private volatile List<String> names;
     private volatile List<String> allies;
     private volatile List<Highlight> highlighted;
-    /** Seta automática: serial do inimigo que está com ela (0 = nenhum) e os que morreram há pouco. */
-    private long autoSerial;
-    private final Map<Long, Instant> dead = new HashMap<>();
 
     // ---------------------------------------------------------------- DLL
 
@@ -119,18 +104,17 @@ public class EnemyRadarService {
      * sem posição de quem viu, não há em que mapa pôr o ponto, e o envio é ignorado.
      */
     public void report(Member reporter, Spot here, List<Seen> seen) {
-        store(reporter.getId(), reporter.getNickname(), here, seen);
+        store(reporter.getNickname(), here, seen);
     }
 
     /**
      * O que a DLL de um aliado (allyinfo, sem conta no site) viu: entra igual, com quem viu = "nick (guild)".
-     * Sem id de membro, a lista do site não sabe o mapa/região de quem viu.
      */
     public void reportFromAlly(String reporter, Spot here, List<Seen> seen) {
-        store(0, reporter, here, seen);
+        store(reporter, here, seen);
     }
 
-    private void store(long reporterId, String reporterName, Spot here, List<Seen> seen) {
+    private void store(String reporterName, Spot here, List<Seen> seen) {
         if (here == null || seen.isEmpty()) return;
         var watched = new HashSet<>(guildNames());
         if (watched.isEmpty()) return;
@@ -140,44 +124,8 @@ public class EnemyRadarService {
             if (taken++ >= MAX_PER_REPORT) break;
             if (!watched.contains(s.guild())) continue;
             sightings.put(s.nick().toLowerCase(Locale.ROOT),
-                new Sighting(s.nick(), s.guild(), new Spot(here.map(), s.x(), s.z()), now, reporterId, reporterName,
-                    s.serial(), here));
+                new Sighting(s.nick(), s.guild(), new Spot(here.map(), s.x(), s.z()), now, reporterName));
         }
-    }
-
-    /**
-     * Seta automática (MarkerService, quando nenhum Líder/Admin marcou na mão): fica no mesmo inimigo enquanto
-     * algum membro ainda o vê; quando ele morre ou some da visão de todos, vai para o inimigo mais perto de quem
-     * o viu. Vazio = nenhum inimigo com serial visto agora.
-     */
-    public synchronized OptionalLong autoTarget() {
-        Instant now = clock.instant();
-        dead.values().removeIf(until -> !until.isAfter(now));
-        var watched = new HashSet<>(guildNames());
-        Sighting keep = null, best = null;
-        long bestDistance = Long.MAX_VALUE;
-        for (Sighting s : sightings.values()) {
-            if (s.serial() <= 0 || !watched.contains(s.guild()) || dead.containsKey(s.serial())) continue;
-            if (Duration.between(s.at(), now).compareTo(AUTO_FRESH) > 0) continue;
-            if (s.serial() == autoSerial) keep = s;
-            long dx = (long) s.spot().x() - s.from().x(), dz = (long) s.spot().z() - s.from().z();
-            long distance = dx * dx + dz * dz;
-            if (distance < bestDistance || (distance == bestDistance && best != null && s.serial() < best.serial())) {
-                best = s;
-                bestDistance = distance;
-            }
-        }
-        Sighting pick = keep != null ? keep : best;
-        autoSerial = pick == null ? 0 : pick.serial();
-        return pick == null ? OptionalLong.empty() : OptionalLong.of(pick.serial());
-    }
-
-    /** Uma DLL viu o alvo da seta automática morto: a seta vai para o próximo. */
-    public synchronized void killed(long serial) {
-        if (serial <= 0) return;
-        if (dead.size() > 1000) dead.clear();
-        dead.put(serial, clock.instant().plus(DEAD_SKIP));
-        if (autoSerial == serial) autoSerial = 0;
     }
 
     /**
@@ -206,7 +154,7 @@ public class EnemyRadarService {
 
     /**
      * Janela de mapas da DLL (Admin/Líder, MapOverviewService): "X<TAB>nick<TAB>guild<TAB>mapa,x,z<TAB>idade<TAB>quem viu"
-     * de cada inimigo visto nos últimos {@link #SITE_KEEP} (o mesmo tempo da lista do site), de todos os mapas.
+     * de cada inimigo visto nos últimos {@link #SITE_KEEP} de todos os mapas.
      */
     public String overviewLines() {
         if (!gamePointsEnabled()) return "";
@@ -270,7 +218,7 @@ public class EnemyRadarService {
         return m;
     }
 
-    /** Todo membro aprovado vê a lista e quem foi visto; só Admin/Líder edita. */
+    /** Todo membro aprovado vê a lista; só Admin/Líder edita. */
     @Transactional(readOnly = true)
     public View view(MemberPrincipal actor) {
         Member m = member(actor);
@@ -297,24 +245,7 @@ public class EnemyRadarService {
     private View view(boolean canConfigure) {
         var guilds = jdbc.query("SELECT id, name, created_at, ally FROM enemy_guild ORDER BY ally, lower(name), name",
             (r, n) -> new EnemyGuild(r.getLong(1), r.getString(2), r.getTimestamp(3).toInstant(), r.getBoolean(4)));
-        return new View(canConfigure, gamePointsEnabled(), guilds, sightingViews(), highlights());
-    }
-
-    private List<SightingView> sightingViews() {
-        Instant now = clock.instant();
-        var watched = new HashSet<>(guildNames());
-        var where = new HashMap<Long, String[]>();
-        return sightings.values().stream()
-            .filter(s -> watched.contains(s.guild()) && !s.at().isBefore(now.minus(SITE_KEEP)))
-            .sorted(Comparator.comparing(Sighting::at).reversed())
-            .map(s -> {
-                String[] place = s.reporterId() <= 0 ? new String[]{null, null}
-                    : where.computeIfAbsent(s.reporterId(), id -> statuses.findFirstByMemberIdOrderByUpdatedAtDesc(id)
-                    .map(c -> new String[]{c.getMapName(), c.getRegionName()}).orElse(new String[]{null, null}));
-                return new SightingView(s.nick(), s.guild(), place[0], place[1], s.reporter(),
-                    Math.max(0, Duration.between(s.at(), now).toSeconds()));
-            })
-            .toList();
+        return new View(canConfigure, gamePointsEnabled(), guilds, highlights());
     }
 
     @Transactional

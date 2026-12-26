@@ -9,12 +9,10 @@ import {
   useRemoveEnemyHighlight,
   useUpdateEnemyRadarSettings,
 } from '@/Domain/EnemyRadar/hooks/useEnemyRadar'
-import { mapLabel } from '@/Domain/Location/gameMaps'
 import { Button } from '@/Shared/ui/components/Button/Button'
 import { Panel } from '@/Shared/ui/components/Panel/Panel'
 import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
 
-const age = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`)
 const iconOf = (icon: number) => ENEMY_HIGHLIGHT_ICONS.find((i) => i.value === icon) ?? ENEMY_HIGHLIGHT_ICONS[0]
 
 /**
@@ -35,7 +33,6 @@ export function EnemyRadarSettings() {
   if (!data) return null
   const guilds = data.guilds.filter((g) => !g.ally)
   const highlights = data.highlights ?? []
-  const highlighted = (n: string) => highlights.some((h) => h.nick.toLowerCase() === n.toLowerCase())
 
   const fail = (e: unknown) => showToast(e instanceof Error ? e.message : 'Não foi possível salvar.', 'error')
   const submit = (e: FormEvent) => {
@@ -175,47 +172,6 @@ export function EnemyRadarSettings() {
             </span>
           ))}
         </div>
-      )}
-
-      <h4 className="chat-glossary__heading">Vistos nos últimos 10 minutos</h4>
-      {data.sightings.length === 0 ? (
-        <p className="dll-admin__muted">Ninguém visto.</p>
-      ) : (
-        <table className="market-watch__table">
-          <thead>
-            <tr><th>Nick</th><th>Guild</th><th>Onde</th><th>Visto por</th><th>Há</th>{data.canConfigure && <th />}</tr>
-          </thead>
-          <tbody>
-            {data.sightings.map((s) => (
-              <tr key={s.nick}>
-                <td>{s.nick}</td>
-                <td>{s.guild}</td>
-                <td>
-                  {s.map
-                    ? `${mapLabel(s.map)}${s.region && s.region !== s.map ? ` · ${s.region}` : ''}`
-                    : <span className="dll-admin__muted">—</span>}
-                </td>
-                <td>{s.seenBy}</td>
-                <td>{age(s.ageSeconds)}</td>
-                {data.canConfigure && (
-                  <td>
-                    {!highlighted(s.nick) && (
-                      <button
-                        type="button"
-                        className="chat-translator__chip"
-                        title={`Destacar ${s.nick} com coroa`}
-                        disabled={addHighlight.isPending}
-                        onClick={() => highlight(s.nick, 1)}
-                      >
-                        👑
-                      </button>
-                    )}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
       )}
     </Panel>
   )

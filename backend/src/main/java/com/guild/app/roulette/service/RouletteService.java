@@ -1,13 +1,12 @@
 package com.guild.app.roulette.service;
 
-import com.guild.app.auth.security.MemberPrincipal;
 import com.guild.app.common.enums.AuditLogType;
 import com.guild.app.common.enums.MemberStatus;
-import com.guild.app.common.enums.Role;
 import com.guild.app.common.exception.AppException;
 import com.guild.app.log.service.AuditLogService;
 import com.guild.app.member.entity.Member;
 import com.guild.app.member.repository.MemberRepository;
+import com.guild.app.shout.service.ShoutService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,6 +19,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,7 +29,7 @@ import java.util.Random;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Roleta no jogo: Admin/Líder escolhe os membros e escreve o prêmio (ou o motivo). O vencedor é sorteado aqui, na
+ * Roleta no jogo: Admin/Líder escolhe os membros e escreve o prêmio (ou o motivo) nas Configurações da DLL (aba ROLETA, 2.4.0+). O vencedor é sorteado aqui, na
  * hora de criar; a DLL (1.47.0+) busca em GET /api/roulettes/game e mostra a roleta no meio da tela de quem pode ver.
  * Quem vê é escolhido na criação: uma lista de membros (ex.: só os participantes) ou todos os membros.
  * Todo mundo vê a mesma coisa porque a resposta traz quanto tempo passou desde a criação:
@@ -47,6 +47,7 @@ public class RouletteService {
     private final JdbcTemplate jdbc;
     private final MemberRepository members;
     private final AuditLogService audit;
+    private final ShoutService shouts;
     private Clock clock = Clock.systemUTC();
     private IntUnaryOperator draw = new SecureRandom()::nextInt;
 
@@ -58,23 +59,50 @@ public class RouletteService {
 
     /** viewerIds: quem vê no jogo; ignorado com allMembers. */
     public record NewRoulette(String prize, List<Long> memberIds, List<Long> viewerIds, Boolean allMembers) {}
-    /** winner fica null até a roleta parar (o site não estraga a surpresa). viewers vazio com allMembers. */
-    public record Sent(long id, String prize, String createdBy, boolean allMembers, List<String> viewers, List<String> entries,
-                       String winner, Instant createdAt, boolean spinning) {}
-    /** Vazio para quem não é Admin/Líder. */
-    public record View(boolean canCreate, List<Sent> recent) {}
     public record GameRoulette(long id, long elapsedMs, int winner, String prize, List<String> entries) {}
 
-    // ---------------------------------------------------------------- site
+    // ---------------------------------------------------------------- criação
 
     private static boolean eligible(Member m) {
         return m.getStatus() == MemberStatus.APROVADO && m.getDeletedAt() == null && m.getSuspendedAt() == null;
     }
 
-    private static boolean creator(Member m) { return eligible(m) && m.getRole().isAtLeast(Role.ADMINISTRADOR); }
+    /** Líder/Administrador dono do personagem (mesma regra do shout e da tarja). */
+    private Member creator(String character) {
+        return shouts.sender(character)
+            .orElseThrow(() -> new AppException("Só Admin ou Líder cria roleta.", HttpStatus.FORBIDDEN));
+    }
 
-    private Member member(MemberPrincipal actor) {
-        return members.findById(actor.getId()).orElseThrow(() -> new AppException("Membro não encontrado", HttpStatus.NOT_FOUND));
+    /** Quem pode entrar na roleta, para a aba ROLETA da DLL: "id TAB 1 se é quem pergunta, senão 0 TAB nick" por linha. */
+    @Transactional(readOnly = true)
+    public String memberLines(String character) {
+        Member me = creator(character);
+        StringBuilder out = new StringBuilder();
+        members.findByStatusOrderByPointsDesc(MemberStatus.APROVADO).stream().filter(RouletteService::eligible)
+            .sorted(Comparator.comparing(Member::getNickname, String.CASE_INSENSITIVE_ORDER))
+            .forEach(m -> out.append(m.getId()).append('\t').append(m.getId().equals(me.getId()) ? 1 : 0).append('\t')
+                .append(m.getNickname().replaceAll("[\\p{Cntrl}]", " ")).append('\n'));
+        return out.toString();
+    }
+
+    /**
+     * Pedido da DLL, três linhas: prêmio; ids dos participantes separados por vírgula; ids de quem vê, ou "ALL".
+     */
+    public static NewRoulette parse(String body) {
+        String[] lines = body == null ? new String[0] : body.replace("\r", "").split("\n", -1);
+        if (lines.length < 3) throw new AppException("Roleta inválida.", HttpStatus.BAD_REQUEST);
+        boolean all = lines[2].strip().equals("ALL");
+        return new NewRoulette(lines[0], ids(lines[1]), all ? List.of() : ids(lines[2]), all);
+    }
+
+    private static List<Long> ids(String line) {
+        List<Long> out = new ArrayList<>();
+        try {
+            for (String part : line.split(",")) if (!part.isBlank()) out.add(Long.parseLong(part.strip()));
+        } catch (NumberFormatException e) {
+            throw new AppException("Roleta inválida.", HttpStatus.BAD_REQUEST);
+        }
+        return out;
     }
 
     /** Uma linha só, sem TAB nem quebra (a DLL lê o prêmio como o último campo da linha). */
@@ -83,41 +111,13 @@ public class RouletteService {
         return prize.replaceAll("[\\p{Cntrl}\\u2028\\u2029]", " ").replaceAll("\\s+", " ").strip();
     }
 
-    @Transactional(readOnly = true)
-    public View view(MemberPrincipal actor) {
-        if (!creator(member(actor))) return new View(false, List.of());
-        return new View(true, recent());
-    }
-
-    private List<Sent> recent() {
-        Instant now = clock.instant();
-        record Row(long id, String prize, String by, boolean allMembers, int winner, Instant createdAt) {}
-        List<Row> rows = jdbc.query("""
-            SELECT r.*, m.nickname AS creator FROM roulette r LEFT JOIN member m ON m.id=r.created_by
-            ORDER BY r.created_at DESC, r.id DESC LIMIT 15""",
-            (r, n) -> new Row(r.getLong("id"), r.getString("prize"), r.getString("creator"), r.getBoolean("all_viewers"),
-                r.getInt("winner_index"), r.getTimestamp("created_at").toInstant()));
-        List<Sent> out = new ArrayList<>();
-        for (Row row : rows) {
-            List<String> entries = entries(row.id());
-            boolean spinning = now.isBefore(row.createdAt().plus(LEAD).plus(SPIN));
-            String winner = spinning || row.winner() >= entries.size() ? null : entries.get(row.winner());
-            List<String> viewers = row.allMembers() ? List.of() : jdbc.queryForList("""
-                SELECT m.nickname FROM roulette_viewer v JOIN member m ON m.id=v.member_id WHERE v.roulette_id=?
-                ORDER BY lower(m.nickname)""", String.class, row.id());
-            out.add(new Sent(row.id(), row.prize(), row.by(), row.allMembers(), viewers, entries, winner, row.createdAt(), spinning));
-        }
-        return out;
-    }
-
     private List<String> entries(long rouletteId) {
         return jdbc.queryForList("SELECT nickname FROM roulette_entry WHERE roulette_id=? ORDER BY position", String.class, rouletteId);
     }
 
     @Transactional
-    public View create(NewRoulette body, MemberPrincipal actor) {
-        Member admin = member(actor);
-        if (!creator(admin)) throw new AppException("Só Admin ou Líder cria roleta.", HttpStatus.FORBIDDEN);
+    public long create(NewRoulette body, String character) {
+        Member admin = creator(character);
         if (body == null) throw new AppException("Escolha os membros.", HttpStatus.BAD_REQUEST);
         String prize = cleanPrize(body.prize());
         if (prize.isEmpty()) throw new AppException("Escreva o prêmio ou o motivo da roleta.", HttpStatus.BAD_REQUEST);
@@ -157,7 +157,7 @@ public class RouletteService {
         if (allMembers) payload.put("allMembers", true);
         else payload.put("viewers", viewerIds.size());
         audit.log(AuditLogType.ROULETTE_SPUN, admin, entrants.get(winner), payload);
-        return new View(true, recent());
+        return id;
     }
 
     private Member eligibleMember(Long id) {

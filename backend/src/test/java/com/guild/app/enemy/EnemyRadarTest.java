@@ -109,10 +109,6 @@ class EnemyRadarTest {
         // DLL antiga (fx=5) não recebe as linhas novas, que ela recusaria.
         String old = report(otherNick, 5, VITALS + "\nL\t1\t0\t0");
         assertFalse(old.contains("W\t") || old.contains("X\t"), old);
-        // O site mostra quem foi visto e quem viu.
-        var sighting = radar.view(as(otherId)).sightings().getFirst();
-        assertEquals("Judas", sighting.nick());
-        assertEquals(scoutNick, sighting.seenBy());
         // Sem posição de quem viu, não há mapa para o ponto: o envio é ignorado.
         report(scoutNick, 6, VITALS + "\nX\tMaterWelon\tBetrayed\t1\t1");
         assertFalse(report(adminNick, 6, VITALS).contains("MaterWelon"));
@@ -149,39 +145,10 @@ class EnemyRadarTest {
         assertFalse(report(otherNick, 7, VITALS).contains("A\tBlackLisT"));
     }
 
-    String marker(String character, String dead) throws Exception {
-        var request = get("/api/marker/game").param("character", character);
-        if (dead != null) request = request.param("dead", dead);
-        var result = mvc.perform(request).andReturn().getResponse();
-        return result.getStatus() == 204 ? null : result.getContentAsString().strip();
-    }
-
-    @Test void theArrowGoesByItselfToTheClosestEnemyUntilHeDies() throws Exception {
-        String adminNick = members.findById(adminId).orElseThrow().getNickname();
-        mvc.perform(post("/api/marker/game").param("character", adminNick).contentType("text/plain").content("clear"));
-        assertNull(marker(otherNick, null), "sem guild na lista, sem seta");
+    @Test void acceptsTheSerialSentByNewerDllsAndRejectsABadOne() throws Exception {
         radar.add(new EnemyRadarService.NewGuild("Betrayed"), as(adminId));
-        // Sem serial (DLL 1.53.x) o inimigo aparece no mapa, mas não ganha seta.
-        report(scoutNick, 6, VITALS + "\nL\t3\t0\t0\nX\tOld\tBetrayed\t1\t1");
-        assertNull(marker(otherNick, null));
-        // Vai no mais perto de quem viu.
-        report(scoutNick, 6, VITALS + "\nL\t3\t0\t0\nX\tJudas\tBetrayed\t100\t0\t111\nX\tMaterWelon\tBetrayed\t50\t0\t222");
-        String first = marker(otherNick, null);
-        assertTrue(first.endsWith("\t0\t222"), first);
-        // Fica nele enquanto alguém o vê, mesmo que outro chegue mais perto.
-        report(scoutNick, 6, VITALS + "\nL\t3\t0\t0\nX\tJudas\tBetrayed\t10\t0\t111\nX\tMaterWelon\tBetrayed\t50\t0\t222");
-        assertEquals(first, marker(otherNick, null));
-        // Uma DLL viu o alvo morto: a seta pula para o próximo, com id novo.
-        String next = marker(otherNick, first.split("\t")[0]);
-        assertTrue(next.endsWith("\t0\t111"), next);
-        assertNotEquals(first.split("\t")[0], next.split("\t")[0]);
-        // A marcação manual ganha; quando o alvo dela morre, a automática volta.
-        mvc.perform(post("/api/marker/game").param("character", adminNick).contentType("text/plain").content("1\t5"))
-            .andExpect(status().isNoContent());
-        String manual = marker(otherNick, null);
-        assertTrue(manual.endsWith("\t1\t5"), manual);
-        assertTrue(marker(otherNick, manual.split("\t")[0]).endsWith("\t0\t111"));
-        // Serial inválido é recusado.
+        report(scoutNick, 6, VITALS + "\nL\t3\t0\t0\nX\tJudas\tBetrayed\t100\t0\t111");
+        assertTrue(report(adminNick, 6, VITALS).contains("X\tJudas"));
         mvc.perform(post("/api/raids/game/status").param("character", scoutNick).param("fx", "6")
                 .contentType(MediaType.TEXT_PLAIN).content(VITALS + "\nL\t3\t0\t0\nX\tJudas\tBetrayed\t1\t1\t-5"))
             .andExpect(status().isBadRequest());
@@ -239,10 +206,8 @@ class EnemyRadarTest {
         assertTrue(off.contains("W\tBetrayed\n") && off.contains("A\tFriendly\n"), off);
         assertFalse(overview(adminNick).contains("X\t"));
         assertTrue(overview(adminNick).contains("K\tJudas\t1"));
-        // Collection and the independent automatic arrow continue; only red map points are switched off.
+        // Collection continues; only red map points are switched off.
         report(scoutNick, 7, VITALS + "\nL\t3\t0\t0\nX\tNewEnemy\tBetrayed\t30\t40\t222");
-        assertTrue(radar.view(as(adminId)).sightings().stream().anyMatch(x -> x.nick().equals("NewEnemy")));
-        assertTrue(radar.autoTarget().isPresent());
         assertEquals(before.guilds(), radar.view(as(adminId)).guilds());
         assertEquals(before.highlights(), radar.view(as(adminId)).highlights());
         mvc.perform(put("/api/enemy-radar/settings").with(user(as(adminId)))

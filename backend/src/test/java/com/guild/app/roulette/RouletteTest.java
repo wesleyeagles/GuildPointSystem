@@ -1,11 +1,8 @@
 package com.guild.app.roulette;
 
-import com.guild.app.auth.security.MemberPrincipal;
 import com.guild.app.common.exception.AppException;
-import com.guild.app.member.repository.MemberRepository;
 import com.guild.app.roulette.service.RouletteService;
 import com.guild.app.roulette.service.RouletteService.NewRoulette;
-import com.guild.app.roulette.service.RouletteService.Sent;
 import com.guild.app.websocket.WebSocketPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +26,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,9 +36,8 @@ class RouletteTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired RouletteService service;
-    @Autowired MemberRepository members;
     @MockitoBean WebSocketPublisher ws;
-    String leader, a, b;
+    String leader, admin, a, b;
     long leaderId, adminId, aId, bId;
     static final Instant NOW = Instant.parse("2026-11-17T15:00:00Z");
 
@@ -49,7 +46,6 @@ class RouletteTest {
         return jdbc.queryForObject("SELECT id FROM member WHERE nickname=?", Long.class, nick);
     }
     static String nick(String p) { return p + UUID.randomUUID().toString().replace("-", "").substring(0, 8); }
-    MemberPrincipal as(long id) { return new MemberPrincipal(members.findById(id).orElseThrow()); }
     void at(Instant when) { service.useClock(Clock.fixed(when, ZoneOffset.UTC)); }
 
     @BeforeEach void setup() {
@@ -57,7 +53,8 @@ class RouletteTest {
         jdbc.update("UPDATE member SET role='ADMINISTRADOR' WHERE role='LIDER'");  // só pode haver um Líder
         leader = nick("Ldr");
         leaderId = member(leader, "LIDER");
-        adminId = member(nick("Adm"), "ADMINISTRADOR");
+        admin = nick("Adm");
+        adminId = member(admin, "ADMINISTRADOR");
         a = nick("Aaa");
         aId = member(a, "MEMBRO");
         b = nick("Bbb");
@@ -69,52 +66,64 @@ class RouletteTest {
         return mvc.perform(get("/api/roulettes/game").param("character", character)).andReturn();
     }
 
-    @Test void onlyAdminOrLeaderCreates() {
-        assertFalse(service.view(as(aId)).canCreate());
-        AppException e = assertThrows(AppException.class,
-            () -> service.create(new NewRoulette("Arma +7", List.of(aId, bId), List.of(adminId), false), as(aId)));
-        assertEquals(403, e.getStatus().value());
-        assertTrue(service.view(as(adminId)).canCreate());
+    int spin(String character, String body) throws Exception {
+        return mvc.perform(post("/api/roulettes/game").param("character", character).contentType("text/plain;charset=UTF-8")
+            .content(body.getBytes(StandardCharsets.UTF_8))).andReturn().getResponse().getStatus();
+    }
+
+    @Test void onlyAdminOrLeaderCreates() throws Exception {
+        String body = "Arma +7\n" + aId + "," + bId + "\n" + adminId;
+        assertEquals(403, spin(a, body));
+        assertEquals(403, spin("ninguem", body));
+        assertEquals(403, mvc.perform(get("/api/roulettes/game/members").param("character", a)).andReturn().getResponse().getStatus());
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM roulette", Integer.class));
+        assertEquals(204, spin(leader, body));
+    }
+
+    @Test void listsMembersToChooseMarkingWhoAsks() throws Exception {
+        String lines = mvc.perform(get("/api/roulettes/game/members").param("character", admin)).andReturn()
+            .getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(lines.contains(adminId + "\t1\t" + admin + "\n"), lines);
+        assertTrue(lines.contains(aId + "\t0\t" + a + "\n"), lines);
+    }
+
+    @Test void gameRequestPicksEntriesAndViewers() throws Exception {
+        assertEquals(400, spin(admin, "Arma"));
+        assertEquals(400, spin(admin, "Arma\n1,x\nALL"));
+        assertEquals(400, spin(admin, "Arma\n" + aId + "," + bId + "\n"));  // ninguém vê
+        assertEquals(204, spin(admin, "Poção rara\n" + aId + "," + bId + "\nALL"));
+        assertTrue(game(a).getResponse().getContentAsString(StandardCharsets.UTF_8).contains("\tPoção rara\n" + a + "\n" + b + "\n"));
+        assertEquals(409, spin(admin, "Outra\n" + aId + "," + bId + "\nALL"));
     }
 
     @Test void validatesPrizeAndEntries() {
-        assertThrows(AppException.class, () -> service.create(new NewRoulette("  ", List.of(aId, bId), List.of(adminId), false), as(adminId)));
-        assertThrows(AppException.class, () -> service.create(new NewRoulette("x".repeat(61), List.of(aId, bId), List.of(adminId), false), as(adminId)));
+        assertThrows(AppException.class, () -> service.create(new NewRoulette("  ", List.of(aId, bId), List.of(adminId), false), admin));
+        assertThrows(AppException.class, () -> service.create(new NewRoulette("x".repeat(61), List.of(aId, bId), List.of(adminId), false), admin));
         // Repetido conta uma vez: só um membro.
-        assertThrows(AppException.class, () -> service.create(new NewRoulette("Arma", List.of(aId, aId), List.of(adminId), false), as(adminId)));
-        assertThrows(AppException.class, () -> service.create(new NewRoulette("Arma", List.of(aId, 999_999_999L), List.of(adminId), false), as(adminId)));
+        assertThrows(AppException.class, () -> service.create(new NewRoulette("Arma", List.of(aId, aId), List.of(adminId), false), admin));
+        assertThrows(AppException.class, () -> service.create(new NewRoulette("Arma", List.of(aId, 999_999_999L), List.of(adminId), false), admin));
     }
 
-    @Test void drawsWinnerAndHidesItWhileSpinning() {
+    @Test void drawsWinnerAndLogsIt() {
         service.useDraw(new Random(1) { @Override public int nextInt(int bound) { return 1; } });
-        Sent sent = service.create(new NewRoulette("  Arma\t+7\n PvP ", List.of(aId, bId), List.of(), true), as(leaderId)).recent().get(0);
-        assertEquals("Arma +7 PvP", sent.prize());
-        assertEquals(List.of(a, b), sent.entries());
-        assertTrue(sent.spinning());
-        assertNull(sent.winner());
-        at(NOW.plus(RouletteService.LEAD).plus(RouletteService.SPIN));
-        Sent done = service.view(as(adminId)).recent().get(0);
-        assertFalse(done.spinning());
-        assertEquals(b, done.winner());
-        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE type='ROULETTE_SPUN'", Integer.class));
+        long id = service.create(new NewRoulette("  Arma\t+7\n PvP ", List.of(aId, bId), List.of(), true), leader);
+        assertEquals("Arma +7 PvP", jdbc.queryForObject("SELECT prize FROM roulette WHERE id=?", String.class, id));
+        assertEquals(1, jdbc.queryForObject("SELECT winner_index FROM roulette WHERE id=?", Integer.class, id));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE type='ROULETTE_SPUN' AND target_id=?", Integer.class, bId));
     }
 
     @Test void oneAtATime() {
-        service.create(new NewRoulette("Um", List.of(aId, bId), List.of(adminId), false), as(adminId));
+        service.create(new NewRoulette("Um", List.of(aId, bId), List.of(adminId), false), admin);
         AppException e = assertThrows(AppException.class,
-            () -> service.create(new NewRoulette("Dois", List.of(aId, bId), List.of(adminId), false), as(adminId)));
+            () -> service.create(new NewRoulette("Dois", List.of(aId, bId), List.of(adminId), false), admin));
         assertEquals(409, e.getStatus().value());
         at(NOW.plus(RouletteService.SHOWN).plusSeconds(1));
-        assertDoesNotThrow(() -> service.create(new NewRoulette("Dois", List.of(aId, bId), List.of(adminId), false), as(adminId)));
+        assertDoesNotThrow(() -> service.create(new NewRoulette("Dois", List.of(aId, bId), List.of(adminId), false), admin));
     }
 
     @Test void gameShowsOnlyToChosenViewers() throws Exception {
         service.useDraw(new Random(1) { @Override public int nextInt(int bound) { return 0; } });
-        long id = service.create(new NewRoulette("Capa rara", List.of(aId, bId, leaderId), List.of(leaderId, bId), false), as(adminId))
-            .recent().get(0).id();
-        Sent sent = service.view(as(adminId)).recent().get(0);
-        assertFalse(sent.allMembers());
-        assertEquals(2, sent.viewers().size());
+        long id = service.create(new NewRoulette("Capa rara", List.of(aId, bId, leaderId), List.of(leaderId, bId), false), admin);
         at(NOW.plusMillis(1500));
         MvcResult r = game(leader);
         assertEquals(200, r.getResponse().getStatus());
@@ -129,12 +138,12 @@ class RouletteTest {
 
     @Test void needsSomeoneToWatch() {
         AppException e = assertThrows(AppException.class,
-            () -> service.create(new NewRoulette("Arma", List.of(aId, bId), List.of(), false), as(adminId)));
+            () -> service.create(new NewRoulette("Arma", List.of(aId, bId), List.of(), false), admin));
         assertEquals(400, e.getStatus().value());
     }
 
     @Test void gameShowsToEveryoneWhenOpen() throws Exception {
-        service.create(new NewRoulette("Todos", List.of(aId, bId), List.of(), true), as(adminId));
+        service.create(new NewRoulette("Todos", List.of(aId, bId), List.of(), true), admin);
         assertEquals(200, game(a).getResponse().getStatus());
         assertEquals(200, game(leader).getResponse().getStatus());
     }

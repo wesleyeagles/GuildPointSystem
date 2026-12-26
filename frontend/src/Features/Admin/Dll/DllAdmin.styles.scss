@@ -1,3 +1,22 @@
+// O seletor de arquivo do navegador, no visual dos campos do site.
+@mixin file-picker {
+  @include theme.field-input;
+  padding: 7px;
+  cursor: pointer;
+
+  &::file-selector-button {
+    margin-right: theme.$spacing-sm;
+    padding: 6px 12px;
+    border: 1px solid theme.$color-border-strong;
+    background: theme.$metal-800;
+    color: theme.$color-text;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  &:hover::file-selector-button { border-color: theme.$color-primary; }
+}
+
 .dll-admin {
   display: flex;
   flex-direction: column;
@@ -20,6 +39,46 @@
     color: theme.$color-text-muted;
   }
 
+  // Versão no ar, com o download ao lado.
+  &__release {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: theme.$spacing-sm;
+    margin: theme.$spacing-md 0;
+    padding: theme.$spacing-sm theme.$spacing-md;
+    border: 1px solid theme.$color-border;
+    background: theme.$metal-900;
+  }
+
+  &__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: theme.$spacing-sm;
+    margin-bottom: theme.$spacing-sm;
+  }
+
+  &__search {
+    @include theme.field-input;
+    @include theme.field-control-height;
+    width: 100%;
+    max-width: 320px;
+  }
+
+  &__table-scroll { overflow-x: auto; }
+
+  &__pager {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: theme.$spacing-sm;
+    margin-top: theme.$spacing-sm;
+    font-variant-numeric: tabular-nums;
+  }
+
   &__form {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -37,6 +96,8 @@
       @include theme.field-input;
     }
 
+    input[type='file'] { @include file-picker; }
+
     small {
       color: theme.$color-text-faint;
       text-transform: none;
@@ -45,6 +106,8 @@
   }
 
   &__form-notes { grid-column: 1 / -1; }
+
+  &__muted + &__form { margin-top: theme.$spacing-md; }
 
   &__actions {
     grid-column: 1 / -1;
@@ -84,23 +147,9 @@
     &--outdated { color: theme.$color-warning; }
     &--never { color: theme.$color-text-faint; }
   }
-
-  &__releases {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: theme.$spacing-sm;
-
-    li {
-      padding-bottom: theme.$spacing-sm;
-      border-bottom: 1px solid theme.$color-border;
-    }
-  }
 }
 
-// Quem usa o tradutor do chat (Administrador+).
+// Chips, busca e sugestões usados pelas listas desta página.
 .chat-translator {
   &__chips {
     display: flex;
@@ -153,68 +202,9 @@
     }
   }
 
-  &__actions { display: flex; margin-top: theme.$spacing-md; }
-}
-
-.chat-usage {
-  margin: theme.$spacing-sm 0 theme.$spacing-md;
-  padding: theme.$spacing-sm;
-  border: 1px solid theme.$color-border;
-  display: flex;
-  flex-direction: column;
-  gap: theme.$spacing-xs;
-
-  &__head {
-    display: flex;
-    justify-content: space-between;
-    gap: theme.$spacing-sm;
-    flex-wrap: wrap;
-  }
-
-  &__bar {
-    height: 8px;
-    background: theme.$metal-800;
-
-    span {
-      display: block;
-      height: 100%;
-      background: theme.$color-success;
-    }
-
-    &--full span { background: theme.$color-danger; }
-  }
-
-  &__alert {
-    margin: 0;
-    color: theme.$color-danger;
-  }
 }
 
 .chat-glossary {
-  &__form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: theme.$spacing-sm;
-    margin: theme.$spacing-sm 0;
-
-    span { color: theme.$color-text-muted; }
-  }
-
-  &__input {
-    @include theme.field-input;
-    @include theme.field-control-height;
-    flex: 1 1 200px;
-    max-width: 280px;
-  }
-
-  &__filter {
-    display: block;
-    max-width: 420px;
-    width: 100%;
-    margin-bottom: theme.$spacing-sm;
-  }
-
   &__heading {
     margin: theme.$spacing-sm 0 theme.$spacing-xs;
     font-size: 0.8rem;
@@ -256,7 +246,7 @@
   }
 }
 
-.roulette {
+.member-picker {
   &__row {
     align-items: center;
     margin: 0 0 theme.$spacing-sm;
@@ -343,29 +333,4 @@
 
 .dll-admin__error { color: theme.$color-danger; }
 
-// Setas da PT e da guild: uma régua por seta, com o nome à esquerda e o valor à direita.
-.arrow-size {
-  display: flex;
-  align-items: center;
-  gap: theme.$spacing-sm;
-  max-width: 520px;
-  margin-bottom: theme.$spacing-sm;
-
-  &__label {
-    min-width: 11ch;
-    color: theme.$color-text-muted;
-  }
-
-  input[type='range'] {
-    flex: 1;
-    accent-color: theme.$color-primary;
-  }
-
-  &__value {
-    min-width: 4ch;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.dll-admin__connections { overflow-x: auto; code { overflow-wrap: anywhere; } }
+input[type='file'].chat-translator__search { @include file-picker; height: auto; }

@@ -140,8 +140,10 @@ class PvpTest {
         mvc.perform(get("/api/pvp/game/feed").param("character", a)).andExpect(status().isOk());
         mvc.perform(get("/api/pvp/game/feed").param("character", "nobodyhere")).andExpect(status().isForbidden());
         mvc.perform(get("/api/shout/game").param("character", a)).andExpect(header().exists(PvpService.VERSION_HEADER));
-        mvc.perform(get("/api/marker/game").param("character", a))
-            .andExpect(header().string(PvpService.VERSION_HEADER, Long.toString(service.version())));
+        // A DLL 2.2.2-2.3.1 ainda pergunta na rota da antiga seta de marcação; 204 = nenhuma seta.
+        for (String url : List.of("/api/pvp/game/version", "/api/marker/game"))
+            mvc.perform(get(url).param("character", a)).andExpect(status().isNoContent())
+                .andExpect(header().string(PvpService.VERSION_HEADER, Long.toString(service.version())));
     }
 
     @Test @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)

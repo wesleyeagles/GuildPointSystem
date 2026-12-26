@@ -12,21 +12,8 @@ import { Button } from '@/Shared/ui/components/Button/Button'
 import { Panel } from '@/Shared/ui/components/Panel/Panel'
 import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
 
-/**
- * Mapa Geral e DLL dos aliados (allyinfo). Líder e Admin sempre veem o Mapa Geral; aqui entram os outros
- * personagens que podem abri-lo, inclusive os líderes das guilds aliadas. A allyinfo tem versões à parte: só as
- * DLLs dos aliados se atualizam com ela, e os membros não recebem aviso.
- */
-export function AllyInfoSettings() {
-  return (
-    <>
-      <MapOverviewViewers />
-      <AllyInfoRelease />
-    </>
-  )
-}
-
-function MapOverviewViewers() {
+/** Líder e Admin sempre veem o Mapa Geral; aqui entram os outros personagens, inclusive os líderes aliados. */
+export function MapOverviewViewers() {
   const { data: viewers } = useMapOverviewViewers()
   const add = useAddMapOverviewViewer()
   const remove = useRemoveMapOverviewViewer()
@@ -100,7 +87,8 @@ function MapOverviewViewers() {
   )
 }
 
-function AllyInfoRelease() {
+/** DLL dos aliados (allyinfo): versões à parte; só as DLLs dos aliados se atualizam com ela, sem aviso aos membros. */
+export function AllyInfoRelease() {
   const { data: releases = [] } = useAllyInfoReleases()
   const publish = usePublishDll()
   const { showToast } = useAppToast()
@@ -139,11 +127,13 @@ function AllyInfoRelease() {
         volta o mesmo que a gente vê. Mande o .zip para os aliados; depois disso a DLL deles se atualiza sozinha.
       </p>
       {latest && (
-        <p>
-          <strong>v{latest.version}</strong> · {new Date(latest.publishedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}
-          {latest.publishedBy ? ` · ${latest.publishedBy}` : ''}{' '}
-          <a className="btn btn--secondary btn--sm" href={allyInfoDownloadUrl(latest)} download>Baixar .zip</a>
-        </p>
+        <div className="dll-admin__release">
+          <span>
+            <strong>v{latest.version}</strong> · {new Date(latest.publishedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}
+            {latest.publishedBy ? ` · ${latest.publishedBy}` : ''}
+          </span>
+          <a className="btn btn--secondary btn--sm dll-admin__download" href={allyInfoDownloadUrl(latest)} download>Baixar .zip</a>
+        </div>
       )}
       <form className="dll-admin__form" onSubmit={submit}>
         <label>
@@ -157,13 +147,15 @@ function AllyInfoRelease() {
           version.dll.sig
           <input key={`ally-sig-${fileKey}`} type="file" accept=".sig" onChange={(e) => setSignature(e.target.files?.[0] ?? null)} />
         </label>
-        <label>
+        <label className="dll-admin__form-notes">
           O que mudou
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         </label>
-        <Button size="sm" type="submit" loading={publish.isPending} disabled={!dll || !version || !signature}>
-          Publicar para os aliados
-        </Button>
+        <div className="dll-admin__actions">
+          <Button type="submit" loading={publish.isPending} disabled={!dll || !version || !signature}>
+            Publicar para os aliados
+          </Button>
+        </div>
       </form>
     </Panel>
   )

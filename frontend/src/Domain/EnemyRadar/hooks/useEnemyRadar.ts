@@ -12,17 +12,6 @@ export interface EnemyGuild {
   ally: boolean
 }
 
-/** Jogador de guild inimiga visto pela DLL de um membro nos últimos minutos. */
-export interface EnemySighting {
-  nick: string
-  guild: string
-  /** Mapa e região de quem viu (último local enviado pela DLL dele). */
-  map: string | null
-  region: string | null
-  seenBy: string
-  ageSeconds: number
-}
-
 /** Ícone em cima do ponto do inimigo no Mapa Geral e no mapa do jogo (DLL 1.89.0+). */
 export type EnemyHighlightIcon = 1 | 2 | 3 | 4
 
@@ -45,7 +34,6 @@ export interface EnemyRadarView {
   canConfigure: boolean
   gamePointsEnabled?: boolean
   guilds: EnemyGuild[]
-  sightings: EnemySighting[]
   highlights?: EnemyHighlight[]
 }
 
@@ -53,8 +41,7 @@ export function useEnemyRadar() {
   return useQuery({
     queryKey: enemyRadarKeys.all,
     queryFn: () => apiClient<EnemyRadarView>('/enemy-radar'),
-    staleTime: 5_000,
-    refetchInterval: 10_000,
+    staleTime: 60_000,
   })
 }
 

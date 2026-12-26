@@ -1,20 +1,16 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { dllDownloadUrl, useDllReleases, useMemberDlls, usePublishDll } from '@/Domain/Dll/hooks/useDll'
+import { useState, type FormEvent } from 'react'
+import { dllDownloadUrl, useDllReleases, usePublishDll } from '@/Domain/Dll/hooks/useDll'
 import { dllVersionFromFile } from '@/Domain/Dll/dllFileVersion'
 import { Button } from '@/Shared/ui/components/Button/Button'
 import { Panel } from '@/Shared/ui/components/Panel/Panel'
 import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
-import { ChatTranslatorSettings } from './ChatTranslatorSettings'
-import { MarketPriceSettings } from './MarketPriceSettings'
 import { MarketWatchSettings } from './MarketWatchSettings'
 import { AllyGuildSettings } from './AllyGuildSettings'
 import { EnemyRadarSettings } from './EnemyRadarSettings'
-import { AllyInfoSettings } from './AllyInfoSettings'
+import { AllyInfoRelease, MapOverviewViewers } from './AllyInfoSettings'
+import { MemberVersions } from './MemberVersions'
 import { MemeVideoSettings } from './MemeVideoSettings'
 import { GameAdSettings } from './GameAdSettings'
-import { ArrowSizeSettings } from './ArrowSizeSettings'
-import { RouletteSettings } from './RouletteSettings'
-import { DllConnections } from './DllConnections'
 import './DllAdmin.styles.scss'
 
 const VERSION_FORMAT = /^\d{1,5}(\.\d{1,5}){0,3}$/
@@ -29,8 +25,7 @@ function formatSize(bytes: number) {
 
 /** Publica versões da DLL: todo mundo online recebe o aviso e o download passa a entregar a nova. */
 export function DllAdminPage() {
-  const { data: releases = [], isLoading: releasesLoading } = useDllReleases()
-  const { data: members = [], isLoading: membersLoading } = useMemberDlls()
+  const { data: releases = [] } = useDllReleases()
   const publish = usePublishDll()
   const { showToast } = useAppToast()
   const [version, setVersion] = useState('')
@@ -41,19 +36,8 @@ export function DllAdminPage() {
   const [signature, setSignature] = useState<File | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [fileKey, setFileKey] = useState(0)
-  const [onlyOutdated, setOnlyOutdated] = useState(false)
 
   const latest = releases[0] ?? null
-  const counts = useMemo(() => {
-    const synced = members.filter((m) => m.lastSyncAt)
-    return {
-      synced: synced.length,
-      upToDate: synced.filter((m) => !m.outdated).length,
-      outdated: synced.filter((m) => m.outdated).length,
-      never: members.length - synced.length,
-    }
-  }, [members])
-  const visibleMembers = onlyOutdated ? members.filter((m) => m.outdated) : members
   const validVersion = VERSION_FORMAT.test(version.trim())
   // A assinatura vale para a versão de dentro da DLL: número diferente seria recusado (ou publicaria a versão errada).
   const versionMismatch = !!dll && !!dllVersion && validVersion && version.trim() !== dllVersion
@@ -177,87 +161,16 @@ export function DllAdminPage() {
         </form>
       </Panel>
 
-      <DllConnections />
+      <AllyInfoRelease />
+      <MemberVersions />
 
-      <Panel
-        title="Versão de cada membro"
-        code={`${counts.upToDate} EM DIA · ${counts.outdated} DESATUALIZADOS · ${counts.never} SEM SYNC`}
-        actions={
-          <label className="dll-admin__filter">
-            <input type="checkbox" checked={onlyOutdated} onChange={(e) => setOnlyOutdated(e.target.checked)} />
-            Só desatualizados
-          </label>
-        }
-      >
-        {membersLoading ? (
-          <p className="dll-admin__muted">Carregando...</p>
-        ) : (
-          <table className="dll-admin__table">
-            <thead>
-              <tr>
-                <th>Membro</th>
-                <th>Versão da DLL</th>
-                <th>Último envio</th>
-                <th>Situação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleMembers.map((m) => (
-                <tr key={m.memberId}>
-                  <td>{m.nickname}</td>
-                  <td>{m.dllVersion ? `v${m.dllVersion}` : m.lastSyncAt ? 'sem versão' : '—'}</td>
-                  <td>{formatDate(m.lastSyncAt)}</td>
-                  <td>
-                    {!m.lastSyncAt ? (
-                      <span className="dll-admin__state dll-admin__state--never">Nunca sincronizou</span>
-                    ) : m.outdated ? (
-                      <span className="dll-admin__state dll-admin__state--outdated">Desatualizada</span>
-                    ) : (
-                      <span className="dll-admin__state dll-admin__state--ok">Em dia</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Panel>
-
-      <ArrowSizeSettings />
-
-      <ChatTranslatorSettings />
-
-      <MarketPriceSettings />
-
-      <MarketWatchSettings />
-
+      <MapOverviewViewers />
       <AllyGuildSettings />
       <EnemyRadarSettings />
-      <AllyInfoSettings />
 
-      <MemeVideoSettings />
       <GameAdSettings />
-
-      <RouletteSettings />
-
-      <Panel title="Histórico de versões" code={`${releases.length}`}>
-        {releasesLoading ? (
-          <p className="dll-admin__muted">Carregando...</p>
-        ) : releases.length === 0 ? (
-          <p className="dll-admin__muted">Nenhuma versão publicada.</p>
-        ) : (
-          <ul className="dll-admin__releases">
-            {releases.map((r) => (
-              <li key={r.id}>
-                <strong>v{r.version}</strong> · {formatDate(r.publishedAt)}
-                {r.publishedBy ? ` · ${r.publishedBy}` : ''} · {r.fileName} · {formatSize(r.fileSize)}
-                {r.autoUpdate && <span className="dll-admin__state dll-admin__state--ok">Atualização automática</span>}
-                {r.notes && <p className="dll-admin__notes">{r.notes}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+      <MemeVideoSettings />
+      <MarketWatchSettings />
     </div>
   )
 }

@@ -101,9 +101,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/ads/game", "/api/ads/game/*/file").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/marquee/game").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/marquee/game").permitAll()
-                        // Seta de marcação da guild (DLL 1.52.0): pelo nome do personagem, como o shout.
-                        .requestMatchers(HttpMethod.GET, "/api/marker/game").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/marker/game").permitAll()
                         // Lista de membros no jogo pela DLL: so personagem de Lider/Admin (mesma regra do shout).
                         .requestMatchers(HttpMethod.GET, "/api/members/game/roster").permitAll()
                         // Status dos PBs da kbase no painel da DLL: so personagem de membro aprovado.
@@ -123,8 +120,9 @@ public class SecurityConfig {
                         // Video meme no jogo pela DLL: so responde a personagem de membro aprovado.
                         .requestMatchers(HttpMethod.GET, "/api/meme-videos/game").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/meme-videos/game/*/played").permitAll()
-                        // Roleta no jogo pela DLL: so responde a personagem de membro aprovado (teste: so Lider).
-                        .requestMatchers(HttpMethod.GET, "/api/roulettes/game").permitAll()
+                        // Roleta no jogo pela DLL: ver = membro escolhido; montar e girar (DLL 2.4.0) = Lider/Admin, pelo personagem.
+                        .requestMatchers(HttpMethod.GET, "/api/roulettes/game", "/api/roulettes/game/members").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/roulettes/game").permitAll()
                         // Pontos por aproximacao pela DLL da referencia: so responde a personagem de membro aprovado.
                         .requestMatchers(HttpMethod.GET, "/api/proximity-points/game").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/proximity-points/game/*").permitAll()
@@ -144,7 +142,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/loot/game").permitAll()
                         // Kills e mortes em PvP e a janela do ranking pela DLL: so aceita personagem de membro aprovado.
                         .requestMatchers(HttpMethod.POST, "/api/pvp/game").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/pvp/game", "/api/pvp/game/feed").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/pvp/game", "/api/pvp/game/feed", "/api/pvp/game/version").permitAll()
+                        // Versao do killfeed para a DLL 2.2.2-2.3.1 (ate todas se atualizarem).
+                        .requestMatchers(HttpMethod.GET, "/api/marker/game").permitAll()
                         // Inventário (5 bolsas) pela DLL: so aceita personagem de membro aprovado.
                         .requestMatchers(HttpMethod.POST, "/api/inventory/game").permitAll()
                         // Rifts no mapa pela DLL (avisos do chat + lista): so aceita personagem de membro aprovado.

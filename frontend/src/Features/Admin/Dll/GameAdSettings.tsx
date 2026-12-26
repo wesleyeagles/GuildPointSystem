@@ -7,7 +7,7 @@ import {
   type GameAdView,
 } from '@/Domain/GameAd/hooks/useGameAds'
 import { Button } from '@/Shared/ui/components/Button/Button'
-import { MemberPicker, type Chosen } from './RouletteSettings'
+import { MemberPicker, type Chosen } from './MemberPicker'
 import { Panel } from '@/Shared/ui/components/Panel/Panel'
 import { useAppToast } from '@/Shared/ui/components/AppToast/AppToast'
 
@@ -119,7 +119,7 @@ function GameAdPanel({ view }: { view: GameAdView }) {
       </form>
 
       <h4 className="chat-glossary__heading">Quem vê ({allMembers ? 'todos' : audience.length})</h4>
-      <div className="market-watch__form roulette__row">
+      <div className="market-watch__form member-picker__row">
         <MemberPicker
           label="Adicionar quem vê o AD"
           placeholder="Adicionar quem vê (nick)"
@@ -143,7 +143,7 @@ function GameAdPanel({ view }: { view: GameAdView }) {
         membros escolhidos acima.
       </p>
       <form
-        className="market-watch__form roulette__row"
+        className="market-watch__form member-picker__row"
         onSubmit={(e) => { e.preventDefault(); addAllies() }}
       >
         <input

@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class DllConnectionsTest {
+class UploadIpTest {
     @Autowired MockMvc mvc;
     @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired ObjectMapper json;
@@ -46,40 +46,19 @@ class DllConnectionsTest {
                 .header("User-Agent","CerberusBags/1.52.1").contentType("application/json").content(json.writeValueAsBytes(body)))
                 .andExpect(status().isNoContent());
     }
-    @Test void recordsSourceAndGroupsDistinctRecentCharactersWithoutLeakingIps() throws Exception {
-        String a=name(),b=name(),c=name();long aId=member(a,"MEMBRO"),bId=member(b,"MEMBRO");member(c,"MEMBRO");
-        String admin=token(member(name(),"ADMINISTRADOR"));
-        upload(a,9,"203.0.113.7");upload(a,10,"203.0.113.7");upload(b,9,"203.0.113.7");upload(c,9,"203.0.113.8");
-        var result=mvc.perform(get("/api/dll/connections").header("Authorization",admin)).andExpect(status().isOk()).andReturn();
-        var rows=json.readTree(result.getResponse().getContentAsString());assertEquals(3,rows.size());
-        for(var row:rows) assertEquals(row.get("character").asText().equals(c)?1:2,row.get("sameIpCharacters").asInt());
-        jdbc.update("UPDATE character_status SET updated_at=now()-interval '4 minutes' WHERE character_name=?",c);
-        result=mvc.perform(get("/api/dll/connections").header("Authorization",admin)).andExpect(status().isOk()).andReturn();
-        assertEquals(2,json.readTree(result.getResponse().getContentAsString()).size());
-        upload(b,9,"198.51.100.6");
-        result=mvc.perform(get("/api/dll/connections").header("Authorization",admin)).andExpect(status().isOk()).andReturn();
-        for(var row:json.readTree(result.getResponse().getContentAsString()))assertEquals(1,row.get("sameIpCharacters").asInt());
+    @Test void recordsTheSourceIpWithoutLeakingIt() throws Exception {
+        String a=name(),b=name();long aId=member(a,"MEMBRO"),bId=member(b,"MEMBRO");
+        upload(a,9,"203.0.113.7");upload(b,9,"203.0.113.7");upload(b,9,"198.51.100.6");
         String publicBody=mvc.perform(get("/api/character-status/ranking").header("Authorization",token(aId)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertFalse(publicBody.contains("203.0.113.7"));assertFalse(publicBody.contains("uploadIp"));
         verify(ws,atLeastOnce()).publishCharacterStatus(argThat(s -> s instanceof com.guild.app.characterstatus.dto.CharacterStatusView v && v.characterName().equals(a)));
+        entityManager.flush();
         assertEquals("198.51.100.6",jdbc.queryForObject("SELECT upload_ip FROM character_status WHERE member_id=? AND gid=9",String.class,bId));
     }
-    @Test void sharedCharacterRegistrationsAreNotCountedAsTwoCharacters() throws Exception {
-        String nick=name();member(nick,"MEMBRO");member(nick.toUpperCase(),"MEMBRO");
-        upload(nick,9,"203.0.113.7");
-        var response=mvc.perform(get("/api/dll/connections").header("Authorization",token(member(name(),"ADMINISTRADOR"))))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        var rows=json.readTree(response);assertEquals(1,rows.size());assertEquals(1,rows.get(0).get("sameIpCharacters").asInt());
-    }
-    @Test void rejectsNonAdminsAndKeepsUnknownIpsOutOfTheReport() throws Exception {
+    @Test void aLocalAddressIsNotKept() throws Exception {
         String nick=name();long id=member(nick,"MEMBRO");upload(nick,9,"203.0.113.7");upload(nick,9,"127.0.0.1");
         entityManager.flush();
         assertNull(jdbc.queryForObject("SELECT upload_ip FROM character_status WHERE member_id=? AND gid=9",String.class,id));
-        mvc.perform(get("/api/dll/connections")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/dll/connections").header("Authorization",token(id))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/dll/connections").header("Authorization",token(member(name(),"MODERADOR")))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/dll/connections").header("Authorization",token(member(name(),"ADMINISTRADOR"))))
-                .andExpect(status().isOk()).andExpect(content().json("[]"));
     }
 }

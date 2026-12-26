@@ -1,6 +1,5 @@
 package com.guild.app.shout.controller;
 
-import com.guild.app.dll.service.DllDisplaySettingsService;
 import com.guild.app.dll.service.DllReleaseService;
 import com.guild.app.shout.service.GameLanguage;
 import com.guild.app.shout.service.ShoutService;
@@ -21,19 +20,10 @@ public class ShoutController {
     /** Última versão da DLL publicada com atualização automática (lido pela DLL 1.33.0+, site_http.hpp). */
     public static final String LATEST_HEADER = "X-Cerberus-Latest";
 
-    /** Tamanho das setas da PT e da guild do jogo, em % (Admin -> DLL; lido pela DLL 1.50.0+). */
-    public static final String PARTY_ARROW_HEADER = "X-Cerberus-Party-Arrow";
-    public static final String GUILD_ARROW_HEADER = "X-Cerberus-Guild-Arrow";
-    /** Distância das setas até o alvo, em % da normal (lido pela DLL 1.50.1+). */
-    public static final String ARROW_DISTANCE_HEADER = "X-Cerberus-Arrow-Distance";
-    /** Seta de marcação da guild: tamanho em % e cor RRGGBB (lido pela DLL 1.52.0+). */
-    public static final String MARKER_ARROW_HEADER = "X-Cerberus-Marker-Arrow";
-    public static final String MARKER_COLOR_HEADER = "X-Cerberus-Marker-Color";
     /** No /sender: "1" = personagem de Moderador, Administrador ou Líder (lido pela DLL 1.93.0+). */
     public static final String STAFF_HEADER = "X-Cerberus-Staff";
 
     private final ShoutService service;
-    private final DllDisplaySettingsService display;
     private final DllReleaseService dllReleases;
     private final GameLanguage language;
     private final com.guild.app.pbstatus.PbStatusService pbStatus;
@@ -52,12 +42,6 @@ public class ShoutController {
         HttpHeaders headers = new HttpHeaders();
         String latest = dllReleases.announcedVersion();
         if (!latest.isEmpty()) headers.set(LATEST_HEADER, latest);
-        DllDisplaySettingsService.Scales arrows = display.arrowScales();
-        headers.set(PARTY_ARROW_HEADER, Integer.toString(arrows.party()));
-        headers.set(GUILD_ARROW_HEADER, Integer.toString(arrows.guild()));
-        headers.set(ARROW_DISTANCE_HEADER, Integer.toString(arrows.distance()));
-        headers.set(MARKER_ARROW_HEADER, Integer.toString(arrows.marker()));
-        headers.set(MARKER_COLOR_HEADER, arrows.markerColor());
         // Tarja no jogo: a DLL 1.91.0+ pede a tarja só quando esta versão muda (0 = nenhuma).
         headers.set(com.guild.app.marquee.MarqueeService.VERSION_HEADER, Long.toString(marquee.version()));
         // AD no jogo: a DLL 1.94.0+ pede o AD só quando esta versão muda (0 = nada tocando).
