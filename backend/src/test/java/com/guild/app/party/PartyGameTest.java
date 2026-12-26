@@ -197,10 +197,14 @@ class PartyGameTest {
         assertEquals(200, filled.status(), filled.body());
         assertEquals(String.valueOf(miaId), filled.only("M")[1]);
         assertEquals("1", filled.only("M")[7]);
-        // Com gente dentro, o cargo não vale mais.
-        assertEquals(409, act(admin, "fill", "id", id, "target", tofuId).status());
+        // Com gente dentro, o cargo só coloca mais gente da fila (2.10.2).
+        assertEquals(403, act(leader, "fill", "id", id, "target", tofuId).status());
+        assertEquals(400, act(admin, "fill", "id", id, "target", leaderId).status(), "fora da fila");
+        assertEquals(200, act(admin, "fill", "id", id, "target", tofuId).status());
         assertEquals(409, act(admin, "drop-empty", "id", id).status());
-        assertEquals(1, count("SELECT count(*) FROM party_member"));
+        assertEquals(400, act(admin, "kick", "id", tofuId).status());
+        assertEquals(400, act(admin, "leader", "id", tofuId).status());
+        assertEquals(2, count("SELECT count(*) FROM party_member"));
 
         // Quem já está em uma PT também pode criar e apagar uma vazia.
         assertEquals(200, act(admin, "create", "kind", "EXP", "map", "ETHER").status());

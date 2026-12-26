@@ -121,6 +121,7 @@ Apenas líder ou administradores podem criar PT vazia >> Only the leader or admi
 Esta PT não está mais vazia. >> This party is no longer empty.
 Ação inválida. >> Invalid action.
 Esta PT ainda não tem líder — arraste um membro para ela >> This party has no leader yet
+Sem permissão para adicionar membros nesta PT >> You cannot add members to this party
 Este membro já é o líder >> This member is already the leader
 Este pedido não existe mais. >> This request no longer exists.
 Fila fechada. As entradas são permitidas das 18h às 06h (Brasília), ou quando um administrador abrir a fila. >> Queue closed. It opens from 18:00 to 06:00 (Brasília), or when an administrator opens it.

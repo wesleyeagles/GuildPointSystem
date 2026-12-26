@@ -25,7 +25,8 @@ import java.util.Optional;
  * Party do site dentro do jogo (DLL 2.10.0). As regras são as do {@link PartyService}; aqui fica só o que muda por vir
  * da DLL: o membro é achado pelo nome do personagem (sem login). Por isso as ações valem apenas para o próprio membro
  * e, na PT dele, para o líder dela: o cargo de Administrador/Líder da guild NÃO vale por aqui. A exceção é a PT vazia
- * (2.10.1): Administrador/Líder cria, coloca a primeira pessoa da fila (que vira líder) e apaga enquanto não tem ninguém.
+ * (2.10.1), que Administrador/Líder cria e apaga enquanto não tem ninguém, e pôr gente da fila em qualquer PT com vaga
+ * (2.10.2). Remover, trocar o líder e dissolver PT com gente continuam só com o líder dela.
  */
 @Service
 @RequiredArgsConstructor
@@ -69,7 +70,10 @@ public class PartyGameService {
             case "unqueue" -> parties.leaveLfg(actor);
             case "create" -> parties.createParty(new CreatePartyRequest(map(map), spot(spot), kind(kind)), actor);
             case "create-empty" -> { organizer(me); parties.createEmptyParty(new CreatePartyRequest(map(map), spot(spot), kind(kind)), actor); }
-            case "fill" -> parties.moveMember(empty(me, need(id)), new MovePartyMemberRequest(need(target), null), actor);
+            case "fill" -> {
+                if (!organizes(me)) throw new AppException("Sem permissão para adicionar membros nesta PT", HttpStatus.FORBIDDEN);
+                parties.moveMember(need(id), new MovePartyMemberRequest(need(target), null), actor);
+            }
             case "drop-empty" -> parties.disband(empty(me, need(id)), actor);
             case "join" -> parties.requestJoin(need(id), actor);
             case "accept" -> { ownCard(me, need(id)); parties.acceptPending(id, actor); }
