@@ -123,6 +123,9 @@ public class SecurityConfig {
                         // Roleta no jogo pela DLL: ver = membro escolhido; montar e girar (DLL 2.4.0) = Lider/Admin, pelo personagem.
                         .requestMatchers(HttpMethod.GET, "/api/roulettes/game", "/api/roulettes/game/members").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/roulettes/game").permitAll()
+                        // Municao automatica (DLL 2.9.2): so o personagem do Lider; 404 para os outros.
+                        .requestMatchers(HttpMethod.GET, "/api/auto-ammo/game/members").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auto-ammo/game/members/*").permitAll()
                         // Pontos por aproximacao pela DLL da referencia: so responde a personagem de membro aprovado.
                         .requestMatchers(HttpMethod.GET, "/api/proximity-points/game").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/proximity-points/game/*").permitAll()

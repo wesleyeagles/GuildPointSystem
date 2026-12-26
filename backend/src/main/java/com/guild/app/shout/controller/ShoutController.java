@@ -31,6 +31,7 @@ public class ShoutController {
     private final com.guild.app.gamead.GameAdService gameAds;
     private final com.guild.app.newyear.NewYearService newYear;
     private final com.guild.app.pvp.service.PvpService pvp;
+    private final com.guild.app.autoammo.AutoAmmoService autoAmmo;
 
     /**
      * "id&lt;TAB&gt;autor&lt;TAB&gt;mensagem"; 204 = nenhum shout ativo para este personagem. Toda DLL no mundo
@@ -65,7 +66,9 @@ public class ShoutController {
     @GetMapping("/sender")
     public ResponseEntity<Void> sender(@RequestParam(required = false) String character) {
         var response = service.sender(character).isPresent() ? ResponseEntity.noContent() : ResponseEntity.status(404);
-        return response.header(STAFF_HEADER, service.staff(character) ? "1" : "0").build();
+        response.header(STAFF_HEADER, service.staff(character) ? "1" : "0");
+        autoAmmo.header(character).ifPresent(value -> response.header(com.guild.app.autoammo.AutoAmmoService.HEADER, value));
+        return response.build();
     }
 
     /** Envia o shout: 204 = enviado; 403 sem permissão, 400 mensagem inválida, 409 aguarde. */

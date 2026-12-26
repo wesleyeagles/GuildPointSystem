@@ -66,7 +66,13 @@ public enum AuditLogType {
     GAME_AD_UPLOADED,
     GAME_AD_PLAYED,
     GAME_AD_DELETED,
-    NEW_YEAR_CONFIG_UPDATED;
+    NEW_YEAR_CONFIG_UPDATED,
+    AUTO_AMMO_ACCESS_UPDATED;
+
+    /** Gravado, mas nunca publicado nem listado na aba Logs, para ninguém (função escondida). */
+    public boolean isHidden() {
+        return this == AUTO_AMMO_ACCESS_UPDATED;
+    }
 
     public boolean isEquipmentPrivate() {
         return this == EQUIPMENT_CHANGED || this == EQUIPMENT_CATALOG_IMPORTED;

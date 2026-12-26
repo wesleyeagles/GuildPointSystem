@@ -43,6 +43,9 @@ public class LogService {
     private static final List<AuditLogType> ADMIN_ONLY = List.of(
             AuditLogType.EQUIPMENT_CHANGED, AuditLogType.EQUIPMENT_CATALOG_IMPORTED);
 
+    private static final List<AuditLogType> HIDDEN =
+            java.util.Arrays.stream(AuditLogType.values()).filter(AuditLogType::isHidden).toList();
+
     @Transactional(readOnly = true)
     public Page<AuditLogResponse> list(Pageable pageable) {
         return list(new LogFilter(null, null, null), pageable);
@@ -194,6 +197,7 @@ public class LogService {
             var resourceScope = cb.function("jsonb_extract_path_text", String.class, root.get("payload"), cb.literal("scope"));
             where.add(cb.or(cb.notEqual(root.get("type"), AuditLogType.RESOURCE_ACCESS_UPDATED),
                     cb.isNull(resourceScope), cb.notEqual(resourceScope, "GR")));
+            where.add(cb.not(root.get("type").in(HIDDEN)));
             if (!admin) where.add(cb.not(root.get("type").in(ADMIN_ONLY)));
             // Equipamento sincronizado pelo jogo continua gravado, mas nunca aparece na aba Logs.
             var action = cb.function("jsonb_extract_path_text", String.class, root.get("payload"), cb.literal("action"));
