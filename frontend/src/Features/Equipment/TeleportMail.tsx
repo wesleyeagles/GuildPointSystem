@@ -6,7 +6,7 @@ import { Button } from '@/Shared/ui/components/Button/Button'
 import { SCHEDULE_TIME_ZONE } from '@/Shared/utils/scheduleTimeZone'
 import './TeleportMail.styles.scss'
 
-const names: Record<TeleportKind, string> = { taraven: 'Taraven Teleport Scroll', ether: 'Ether Scroll (Cora)', cash499: '500cc potion · ipcss04' }
+const names: Record<TeleportKind, string> = { taraven: 'Taraven Teleport Scroll', ether: 'Ether Scroll (Cora)', whitehole: 'White Hole Ether Scroll', cash499: '500cc potion · ipcss04' }
 const states: Record<string, string> = { planned: 'Conferido', queued: 'Aguardando', preparing: 'Preparando carta',
   'opening-confirmation': 'Conferindo envio', confirming: 'Aguardando o jogo', sent: 'Enviado', cancelled: 'Cancelado',
   completed: 'Concluído', uncertain: 'Parado: conferir no jogo', paused: 'Pausado', running: 'Em andamento' }
@@ -45,30 +45,32 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
   const [draftSubject, setSubject] = useState('')
   const [selected, setSelected] = useState<number[]>(() => members.filter(m => (!!reward || m.level === 50) && m.nickname.toLocaleLowerCase() !== sender.toLocaleLowerCase()).map(m => m.memberId))
   const [draftItems, setItems] = useState<Record<TeleportKind, { selected: boolean; quantity: number }>>({
-    taraven: { selected: !reward, quantity: 2 }, ether: { selected: !reward, quantity: 2 }, cash499: { selected: !!reward, quantity: 10 },
+    whitehole: { selected: !reward, quantity: 1 }, taraven: { selected: !reward, quantity: 2 }, ether: { selected: !reward, quantity: 2 }, cash499: { selected: !!reward, quantity: 10 },
   })
   const [submitted, setSubmitted] = useState(false)
   const [confirmedUncertain, setConfirmedUncertain] = useState(false)
   const divisionKey = 'teleport-open-division'
   const [continuation, setContinuation] = useState(() => reward ? '' : localStorage.getItem(divisionKey) || '')
   const [audience, setAudience] = useState<'level50' | 'nearby'>(continuation ? 'nearby' : 'level50')
+  const [confirmingLetter, setConfirmingLetter] = useState('')
   const [closingWave, setClosingWave] = useState('')
   const busy = useRef(false)
-  const { batches, start, control, nearby } = useTeleportMail(true)
-  const kinds: TeleportKind[] = reward ? ['cash499'] : ['taraven', 'ether']
+  const { batches, start, control, nearby, confirmLetter } = useTeleportMail(true)
+  const kinds: TeleportKind[] = reward ? ['cash499'] : ['taraven', 'ether', 'whitehole']
   const history = batches.data?.batches ?? []
   const root = history.find(batch => batch.id === continuation)
   const family = root ? history.filter(batch => batch.id === continuation || batch.request?.continuationOf === continuation) : []
   // The division spans every round. A radar refresh can also introduce first-time recipients.
   const participants = new Set(family.flatMap(batch => batch.request?.recipients ?? []))
   if (audience === 'nearby') for (const name of nearby.data?.names ?? []) participants.add(name)
-  const source = root?.request ? { ...root, request: { ...root.request, recipients: [...participants] } } : root
+  const divisionItems = [...new Map(family.flatMap(batch => batch.request?.items ?? []).map(item => [item.kind, item])).values()]
+  const source = root?.request ? { ...root, request: { ...root.request, items: divisionItems, recipients: [...participants] } } : root
   const subject = source ? source.request?.subject ?? '' : draftSubject
   const items = { ...draftItems }
   if (source?.request) {
     for (const kind of kinds) {
       const item = source.request.items.find(i => i.kind === kind)
-      items[kind] = { selected: !!item, quantity: item?.quantity ?? 1 }
+      items[kind] = item ? { selected: true, quantity: item.quantity } : kind === 'whitehole' ? draftItems.whitehole : { selected: false, quantity: 1 }
     }
   }
   const nearbyNames = new Set(nearby.data?.sender.toLowerCase() === sender.trim().toLowerCase() ? nearby.data.names.map(name => name.toLowerCase()) : [])
@@ -119,12 +121,12 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
   const recipients = eligible.filter(m => selected.includes(m.memberId) && !blocked(m.nickname))
   const active = batches.data?.batches.find(batchActive)
   const uncertain = batches.data?.batches[0]?.state === 'uncertain' && !batches.data.batches[0].waveClosed
-  const valid = (!continuation || (!!source?.request && !source.divisionClosed)) && !nearby.isPending && !control.isPending &&
+  const valid = (!continuation || (!!source?.request && !source.divisionClosed)) && !nearby.isPending && !control.isPending && !confirmLetter.isPending &&
     sender.trim().length > 0 && sender.trim().length <= 16 && recipients.length > 0 && chosen.length > 0 &&
     chosen.every(kind => Number.isInteger(items[kind].quantity) && items[kind].quantity >= 1 && items[kind].quantity <= 255)
   const simulationRequired = import.meta.env.VITE_MAIL_SIMULATION_ONLY === 'true'
   const simulation = batches.data?.simulation === true
-  const locked = !!active || start.isPending || submitted
+  const locked = !!active || start.isPending || submitted || confirmLetter.isPending
   return <ConfirmDialog open title={reward ? `Enviar recompensa · ${reward.name}` : "Enviar teleportes"} code="ADM" variant="primary"
       confirmLabel={submitted || active ? 'Fechar' : simulation ? 'Iniciar simulação' : 'Conferir e iniciar envios'} cancelLabel="Fechar"
       loading={start.isPending} confirmDisabled={!submitted && !active && (!valid || (simulationRequired && !simulation) || batches.isPending || !!batches.error || (uncertain && !confirmedUncertain))}
@@ -192,9 +194,9 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
             {audience === 'nearby' && <p>Somente membros cadastrados carregados no radar do remetente, independentemente do nível. Atualize para conferir quem está perto.</p>}
             {nearby.error && audience === 'nearby' && <p role="alert">{nearby.error.message}</p>}
           </>}
-          <fieldset disabled={!!source}><div className="teleport-mail__items">{kinds.map(kind => <div key={kind}>
-            <label><input type="checkbox" checked={items[kind].selected} onChange={e => setItems(old => ({ ...old, [kind]: { ...old[kind], selected: e.target.checked } }))} />{names[kind]}</label>
-            <label>Quantidade por personagem<input type="number" min={1} max={255} step={1} aria-label={`Quantidade de ${names[kind]}`} value={Number.isFinite(items[kind].quantity) ? items[kind].quantity : ''}
+          <fieldset><div className="teleport-mail__items">{kinds.map(kind => <div key={kind}>
+            <label><input type="checkbox" disabled={!!source?.request?.items.some(item => item.kind === kind)} checked={items[kind].selected} onChange={e => setItems(old => ({ ...old, [kind]: { ...old[kind], selected: e.target.checked } }))} />{names[kind]}</label>
+            <label>Quantidade por personagem<input type="number" disabled={!!source?.request?.items.some(item => item.kind === kind)} min={1} max={255} step={1} aria-label={`Quantidade de ${names[kind]}`} value={Number.isFinite(items[kind].quantity) ? items[kind].quantity : ''}
               onChange={e => setItems(old => ({ ...old, [kind]: { ...old[kind], quantity: e.target.valueAsNumber } }))} /></label>
           </div>)}</div></fieldset>
           <div className="teleport-mail__selection"><strong>{recipients.length}/{eligible.length} personagens</strong>
@@ -205,7 +207,7 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
             {reward && <LetterStatus state={rewardState(member.nickname)} />}
             {source && <small>{chosen.map(kind => {
               const status = deliveryState([...(previous(member.nickname, kind) ?? [])])
-              return <span key={kind}>{kind === 'ether' ? 'Ether' : 'Taraven'} {status ? <LetterStatus state={status} /> : 'pendente'} </span>
+              return <span key={kind}>{kind === 'whitehole' ? 'White Hole' : kind === 'ether' ? 'Ether' : 'Taraven'} {status ? <LetterStatus state={status} /> : 'pendente'} · {status === 'sent' ? items[kind].quantity : 0}/{items[kind].quantity} </span>
             })}</small>}
           </label>)}</div>
         </fieldset>
@@ -213,7 +215,7 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
         {reward && members.some(member => member.nickname.toLowerCase() === sender.trim().toLowerCase()) && <p>Para entregar também ao remetente, use outro personagem no campo Remetente.</p>}
         <p>Uma carta por vez. Qualquer confirmação incerta interrompe o lote. Fechar esta janela não interrompe um lote iniciado.</p>
         {uncertain && !locked && <label><input type="checkbox" checked={confirmedUncertain} onChange={e => setConfirmedUncertain(e.target.checked)} />Conferi o último envio no jogo e revisei os destinatários deste novo lote.</label>}
-        {(batches.error || start.error || control.error) && <p role="alert">{(batches.error || start.error || control.error)?.message}</p>}
+        {(batches.error || start.error || control.error || confirmLetter.error) && <p role="alert">{(batches.error || start.error || control.error || confirmLetter.error)?.message}</p>}
         <Button size="sm" variant="ghost" onClick={() => void batches.refetch()}>Atualizar andamento</Button>
         {batches.data?.batches.map(batch => <details key={batch.id} open={batchActive(batch) || batch.state === 'uncertain'}>
           <summary>{new Date(batch.createdAt * 1000).toLocaleString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })} (Brasília) · {simulation ? 'SIMULAÇÃO · ' : ''}{batch.request?.reward?.name ?? 'Teleportes'} · {batch.sender} · {batch.waveClosed ? 'Onda encerrada' : states[batch.state] ?? batch.state} · {batch.letters.filter(l => l.state === 'sent').length}/{batch.letters.length} enviadas</summary>
@@ -228,7 +230,13 @@ export function TeleportMailDialog({ members, allowed, close, reward }: {
           </div>}
 
           {batch.state === 'planned' && <Button size="sm" variant="danger" disabled={control.isPending} onClick={() => control.mutate({ id: batch.id, action: 'cancel' })}>Cancelar reserva</Button>}
-          <ul>{batch.letters.map(letter => <li key={letter.tracking}><strong>{letter.recipient}</strong> · {letter.quantity}× {letter.name} <code>{letter.itemCode}</code> · <LetterStatus state={batch.state === 'planned' ? 'reserved' : letter.state} />{letter.sentAt ? ` · ${new Date(letter.sentAt * 1000).toLocaleTimeString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })}` : ''}</li>)}</ul>
+          <ul>{batch.letters.map(letter => <li key={letter.tracking}><strong>{letter.recipient}</strong> · {letter.quantity}× {letter.name} <code>{letter.itemCode}</code> · <LetterStatus state={batch.state === 'planned' ? 'reserved' : letter.state} />{letter.manualConfirmation && <span> · Confirmado manualmente</span>}{letter.manuallyConfirmedAt ? ` · ${new Date(letter.manuallyConfirmedAt * 1000).toLocaleTimeString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })}` : ''}{letter.sentAt ? ` · ${new Date(letter.sentAt * 1000).toLocaleTimeString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE })}` : ''}{allowed && letter.state === 'uncertain' && ['completed', 'cancelled', 'uncertain'].includes(batch.state) && <div className="teleport-mail__selection">
+            {confirmingLetter === letter.tracking ? <>
+              <p>Conferi no jogo que esta carta foi enviada ao destinatário, com o item e a quantidade indicados. Registrar somente esta confirmação, sem reenviar ou retomar o lote.</p>
+              <Button size="sm" disabled={!!active || start.isPending || control.isPending || confirmLetter.isPending} onClick={() => confirmLetter.mutate({ id: batch.id, tracking: letter.tracking, acknowledged: true }, { onSuccess: () => { setConfirmingLetter(''); setSubmitted(false) } })}>Registrar confirmação manual</Button>
+              <Button size="sm" variant="ghost" disabled={confirmLetter.isPending} onClick={() => setConfirmingLetter('')}>Não confirmar esta carta</Button>
+            </> : <Button size="sm" disabled={!!active || start.isPending || control.isPending || confirmLetter.isPending} onClick={() => setConfirmingLetter(letter.tracking)}>Confirmar envio desta carta</Button>}
+          </div>}</li>)}</ul>
         </details>)}
       </div>
     </ConfirmDialog>

@@ -66,3 +66,14 @@ it('closes only the selected wave without calling plan, start or the backend', a
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ id: data.id, action: 'close-wave' })
   expect(apiClient).not.toHaveBeenCalled()
 })
+
+it('registers one manual receipt only and never calls start or a backend write', async () => {
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: data.id }) })
+  vi.stubGlobal('fetch', fetch)
+  const { result } = hook()
+  await act(async () => { await result.current.confirmLetter.mutateAsync({ id: data.id, tracking: 'e'.repeat(32), acknowledged: true }) })
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(fetch.mock.calls[0][0]).toBe('http://127.0.0.1:15183/teleport-confirm')
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ id: data.id, tracking: 'e'.repeat(32), acknowledged: true })
+  expect(apiClient).not.toHaveBeenCalled()
+})
