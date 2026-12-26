@@ -3,16 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MemberEquipment } from '@/Domain/Equipment/types'
 import { TeleportMail, TeleportMailDialog } from './TeleportMail'
 
-const state = vi.hoisted(() => ({ start: vi.fn(), control: vi.fn(), nearby: vi.fn(), nearbyData: undefined as undefined | { sender: string; names: string[] }, error: null as Error | null, simulation: false, batches: [] as object[] }))
+const state = vi.hoisted(() => ({ start: vi.fn(), confirm: vi.fn(), control: vi.fn(), nearby: vi.fn(), nearbyData: undefined as undefined | { sender: string; names: string[] }, error: null as Error | null, simulation: false, batches: [] as object[] }))
 vi.mock('@/Domain/Equipment/hooks/useTeleportMail', async original => ({
   ...await original<object>(),
   useTeleportMail: () => ({ batches: { data: { batches: state.batches, simulation: state.simulation }, isPending: false, refetch: vi.fn() },
     start: { mutateAsync: state.start, isPending: false, error: state.error }, control: { mutate: state.control, isPending: false },
+    confirmLetter: { mutate: state.confirm, isPending: false },
     nearby: { mutateAsync: state.nearby, data: state.nearbyData, isPending: false, reset: vi.fn() } }),
 }))
 const member = (id: number, nickname: string, level: number): MemberEquipment => ({ memberId: id, nickname, level, slots: [] })
 const members = [member(1, 'Alpha', 50), member(2, 'Beta', 50), member(3, 'Level49', 49), member(4, 'Level51', 51), member(5, 'meow', 50)]
-beforeEach(() => { state.start.mockReset().mockResolvedValue({}); state.control.mockClear(); state.nearby.mockReset(); state.nearbyData = undefined; state.error = null; state.batches = []; state.simulation = false })
+beforeEach(() => { state.start.mockReset().mockResolvedValue({}); state.confirm.mockReset(); state.control.mockClear(); state.nearby.mockReset(); state.nearbyData = undefined; state.error = null; state.batches = []; state.simulation = false })
 afterEach(() => { vi.unstubAllEnvs(); cleanup(); localStorage.removeItem('teleport-mail-sender'); localStorage.removeItem('teleport-open-division') })
 function open() { render(<TeleportMail members={members} allowed />); fireEvent.click(screen.getByRole('button', { name: 'Enviar teleportes' })) }
 describe('Lote de teleportes', () => {
@@ -27,7 +28,7 @@ describe('Lote de teleportes', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Atualizar próximos' })) })
     for (const input of screen.getAllByRole('spinbutton')) fireEvent.change(input, { target: { value: '2' } })
     expect(screen.getByText('21/21 personagens')).toBeInTheDocument()
-    expect(screen.getByText(/42 cartas .*Taraven Teleport Scroll: 42 unidades .*Ether Scroll \(Cora\): 42 unidades/)).toBeInTheDocument()
+    expect(screen.getByText(/63 cartas .*Taraven Teleport Scroll: 42 unidades .*Ether Scroll \(Cora\): 42 unidades .*White Hole Ether Scroll: 42 unidades/)).toBeInTheDocument()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
     expect(state.start.mock.calls[0][0].recipients).toEqual(names.sort((a, b) => a.localeCompare(b, 'pt-BR')))
   })
@@ -70,6 +71,7 @@ describe('Lote de teleportes', () => {
     state.nearby.mockResolvedValue(state.nearbyData)
     render(<TeleportMail members={names.map((name, i) => member(i, name, 49))} allowed />)
     fireEvent.click(screen.getByRole('button', { name: 'Enviar teleportes' }))
+    fireEvent.click(screen.getByLabelText('White Hole Ether Scroll'))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Buscar novos próximos' })) })
     expect(screen.getByText(/10 atendidos · 12 novos/)).toBeInTheDocument()
     expect(screen.getByText('12/22 personagens')).toBeInTheDocument()
@@ -84,6 +86,7 @@ describe('Lote de teleportes', () => {
       letters: [row('Alpha','taraven','sent'), row('Alpha','ether','cancelled'), row('Beta','taraven','sent'), row('Beta','ether','sent')] }]
     open()
     fireEvent.change(screen.getByLabelText('Entrega de teleportes'), { target: { value: '1'.repeat(32) } })
+    fireEvent.click(screen.getByLabelText('White Hole Ether Scroll'))
     const targets = within(screen.getByRole('group', { name: 'Destinatários da continuação' }))
     expect(targets.getByLabelText(/Beta/)).toBeDisabled()
     expect(screen.getByLabelText('Quantidade de Ether Scroll (Cora)')).toBeDisabled()
@@ -92,11 +95,12 @@ describe('Lote de teleportes', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
     expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ continuationOf: '1'.repeat(32), recipients: ['Alpha'] }))
   })
-  it('preselects exactly level 50, excludes the sender and permits editing both quantities', async () => {
+  it('preselects level 50, excludes sender and defaults to 2/2/1', async () => {
     open()
     expect(screen.getByLabelText('Quantidade de Taraven Teleport Scroll')).toHaveValue(2)
     expect(screen.getByLabelText('Quantidade de Ether Scroll (Cora)')).toHaveValue(2)
-    expect(screen.getByText(/4 cartas .*Taraven Teleport Scroll: 4 unidades .*Ether Scroll \(Cora\): 4 unidades/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Quantidade de White Hole Ether Scroll')).toHaveValue(1)
+    expect(screen.getByText(/6 cartas .*Taraven Teleport Scroll: 4 unidades .*Ether Scroll \(Cora\): 4 unidades .*White Hole Ether Scroll: 2 unidades/)).toBeInTheDocument()
     const targets = within(screen.getByRole('group', { name: 'Destinatários nível 50' }))
     expect(targets.getByLabelText('Alpha')).toBeChecked()
     expect(targets.getByLabelText('Beta')).toBeChecked()
@@ -109,7 +113,7 @@ describe('Lote de teleportes', () => {
     fireEvent.change(screen.getByLabelText('Quantidade de Ether Scroll (Cora)'), { target: { value: '4' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
     expect(state.start).toHaveBeenCalledOnce()
-    expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ sender: 'OutroSender', recipients: ['Alpha'], items: [{ kind: 'taraven', quantity: 3 }, { kind: 'ether', quantity: 4 }] }))
+    expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ sender: 'OutroSender', recipients: ['Alpha'], items: [{ kind: 'taraven', quantity: 3 }, { kind: 'ether', quantity: 4 }, { kind: 'whitehole', quantity: 1 }] }))
     expect(localStorage.getItem('teleport-mail-sender')).toBe('OutroSender')
   })
   it('includes a trimmed optional subject and omits it when blank for title 1', async () => {
@@ -252,4 +256,74 @@ it('labels simulation explicitly and blocks real mode when the local preview req
   render(<TeleportMailDialog allowed close={() => {}} members={[member(1,'Alpha',40)]} reward={{name:'PBs Major',claims:{Alpha:[1]}}} />)
   expect(screen.getByRole('status')).toHaveTextContent('MODO SIMULADO')
   expect(screen.getByRole('button',{name:'Iniciar simulação'})).toBeEnabled()
+})
+
+
+describe('White Hole e confirmação individual', () => {
+  it('continues a legacy 2/2 round with only White Hole pending for every recipient', async () => {
+    const id = 'c'.repeat(32)
+    const rows = ['Alpha', 'Beta'].flatMap(recipient => ['taraven', 'ether'].map(kind => ({ recipient, kind, state: 'sent', tracking: recipient + kind, name: kind, itemCode: kind, quantity: 2 })))
+    state.batches = [{ id, sender: 'meow', state: 'completed', createdAt: 1,
+      request: { recipients: ['Alpha', 'Beta'], items: [{ kind: 'taraven', quantity: 2 }, { kind: 'ether', quantity: 2 }] }, letters: rows }]
+    open()
+    fireEvent.change(screen.getByLabelText('Entrega de teleportes'), { target: { value: id } })
+    expect(screen.getByLabelText('Quantidade de White Hole Ether Scroll')).toHaveValue(1)
+    expect(screen.getByLabelText('White Hole Ether Scroll')).toBeChecked()
+    expect(screen.getByLabelText('Quantidade de Taraven Teleport Scroll')).toBeDisabled()
+    expect(screen.getByText(/2 cartas .*Taraven Teleport Scroll: 0 unidades .*Ether Scroll \(Cora\): 0 unidades .*White Hole Ether Scroll: 2 unidades/)).toBeInTheDocument()
+    const targets = within(screen.getByRole('group', { name: 'Destinatários da continuação' }))
+    expect(targets.getByLabelText(/Alpha/)).toBeChecked()
+    expect(targets.getByLabelText(/Beta/)).toBeChecked()
+    expect(targets.getByLabelText(/Alpha/).closest('label')).toHaveTextContent('2/2')
+    expect(targets.getByLabelText(/Alpha/).closest('label')).toHaveTextContent('0/1')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conferir e iniciar envios' })) })
+    expect(state.start).toHaveBeenCalledWith(expect.objectContaining({ continuationOf: id, recipients: ['Alpha', 'Beta'],
+      items: [{ kind: 'taraven', quantity: 2 }, { kind: 'ether', quantity: 2 }, { kind: 'whitehole', quantity: 1 }] }))
+  })
+  it('confirms just one uncertain letter after explicit acknowledgement without sending or resuming', () => {
+    const tracking = 'd'.repeat(32)
+    state.batches = [{ id: 'old', sender: 'meow', state: 'uncertain', createdAt: 1, letters: [
+      { recipient: 'Alpha', tracking, state: 'uncertain', quantity: 2, name: 'Ether', itemCode: 'iqcsa60' },
+      { recipient: 'Beta', tracking: 'e'.repeat(32), state: 'cancelled', quantity: 2, name: 'Ether', itemCode: 'iqcsa60' }] }]
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar envio desta carta' }))
+    expect(state.confirm).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Não confirmar esta carta' }))
+    expect(state.confirm).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar envio desta carta' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar confirmação manual' }))
+    expect(state.confirm).toHaveBeenCalledWith({ id: 'old', tracking, acknowledged: true }, expect.anything())
+    expect(state.start).not.toHaveBeenCalled()
+    expect(state.control).not.toHaveBeenCalled()
+  })
+})
+
+it('keeps the third item history after reopening and never selects a player already fully served', () => {
+  const root = 'a'.repeat(32)
+  state.batches = [{ id: 'child', sender: 'meow', state: 'cancelled', createdAt: 2,
+    request: { continuationOf: root, recipients: ['Alpha', 'Beta'], items: [{ kind: 'whitehole', quantity: 1 }] },
+    letters: [{ recipient: 'Alpha', kind: 'whitehole', state: 'sent', tracking: 'a', quantity: 1, name: 'White Hole', itemCode: 'iqcsb52' },
+              { recipient: 'Beta', kind: 'whitehole', state: 'cancelled', tracking: 'b', quantity: 1, name: 'White Hole', itemCode: 'iqcsb52' }] },
+    { id: root, sender: 'meow', state: 'completed', createdAt: 1,
+      request: { recipients: ['Alpha', 'Beta'], items: [{ kind: 'taraven', quantity: 2 }, { kind: 'ether', quantity: 2 }] },
+      letters: ['Alpha', 'Beta'].flatMap(recipient => ['taraven', 'ether'].map(kind => ({ recipient, kind, state: 'sent', tracking: recipient+kind, name: kind, quantity: 2, itemCode: kind }))) }]
+  open()
+  fireEvent.change(screen.getByLabelText('Entrega de teleportes'), { target: { value: root } })
+  expect(screen.getByLabelText('Quantidade de White Hole Ether Scroll')).toBeDisabled()
+  const targets = within(screen.getByRole('group', { name: 'Destinatários da continuação' }))
+  expect(targets.getByLabelText(/Alpha/)).toBeDisabled()
+  expect(targets.getByLabelText(/Beta/)).toBeChecked()
+  expect(screen.getByText(/1 cartas .*White Hole Ether Scroll: 1 unidades/)).toBeInTheDocument()
+})
+
+it('protects individual confirmation during another active round and from unauthorized viewers', () => {
+  const stopped = { id: 'old', sender: 'meow', state: 'uncertain', createdAt: 1,
+    letters: [{ recipient: 'Alpha', kind: 'ether', state: 'uncertain', tracking: 'a'.repeat(32), name: 'Ether', quantity: 2, itemCode: 'iqcsa60' }] }
+  state.batches = [stopped]
+  const view = render(<TeleportMailDialog allowed={false} close={() => {}} members={members} />)
+  expect(screen.queryByRole('button', { name: 'Confirmar envio desta carta' })).not.toBeInTheDocument()
+  state.batches = [{ id: 'active', sender: 'meow', state: 'running', createdAt: 2, letters: [] }, stopped]
+  view.rerender(<TeleportMailDialog allowed close={() => {}} members={members} />)
+  expect(screen.getByRole('button', { name: 'Confirmar envio desta carta' })).toBeDisabled()
+  expect(state.confirm).not.toHaveBeenCalled()
 })
