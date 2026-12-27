@@ -9,6 +9,7 @@ import { AllyGuildSettings } from './AllyGuildSettings'
 import { EnemyRadarSettings } from './EnemyRadarSettings'
 import { AllyInfoRelease, MapOverviewViewers } from './AllyInfoSettings'
 import { MemberVersions } from './MemberVersions'
+import { DllConnections } from './DllConnections'
 import { MemeVideoSettings } from './MemeVideoSettings'
 import { GameAdSettings } from './GameAdSettings'
 import './DllAdmin.styles.scss'
@@ -163,6 +164,7 @@ export function DllAdminPage() {
 
       <AllyInfoRelease />
       <MemberVersions />
+      <DllConnections />
 
       <MapOverviewViewers />
       <AllyGuildSettings />
