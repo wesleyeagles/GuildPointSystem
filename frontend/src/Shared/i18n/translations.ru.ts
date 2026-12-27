@@ -2101,6 +2101,7 @@ export const RU: Record<string, string> = {
   'Sua conta entra pelo Discord e não tem e-mail para login com senha.': 'Ваш аккаунт входит через Discord и не имеет e-mail для входа по паролю.',
   // Admin-only DLL connection snapshot.
   "Conexões recentes da DLL": "Недавние подключения DLL",
+  "Não foi possível consultar os IPs. Tente atualizar a consulta.": "Не удалось загрузить IP-адреса. Попробуйте обновить запрос.",
   "Atualizar conexões": "Обновить подключения",
   "Uploads nos 3 minutos anteriores à consulta. IP compartilhado não comprova que seja a mesma pessoa.": "Данные за 3 минуты до запроса. Общий IP не доказывает, что это один человек.",
   "Somente IPs compartilhados": "Только общие IP",
